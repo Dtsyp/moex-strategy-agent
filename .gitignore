@@ -1,8 +1,0 @@
-__pycache__/
-.pytest_cache/
-*.py[cod]
-.venv/
-.env
-.streamlit/secrets.toml
-runs/local/
-*.gguf
