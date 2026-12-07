@@ -288,3 +288,49 @@ class PeriodAndOutcomeTableTests(unittest.TestCase):
                         text = "Февраль и март 2024, SBER. " + separator.join(claims) + "."
                         with self.subTest(text=text):
                             self.assertEqual(self.result(text) == "ready", is_strategy)
+
+    def test_comparison_symbols_agree_with_three_scalar_outcomes(self):
+        import operator
+        from itertools import product
+        symbols = {"<": operator.lt, "<=": operator.le, "==": operator.eq,
+                   ">=": operator.ge, ">": operator.gt}
+        actions = {"S": "в позиции", "C": "в деньгах"}
+        # Independent oracle: evaluate the user's comparison itself at -1, 0,
+        # and 1 relative to an SMA of 0, including both operand orders.
+        prefix = "Февраль и март 2024, SBER. "
+        for first_op, next_op, reverse_first, reverse_next, first_action in product(
+                symbols, symbols, [False, True], [False, True], actions):
+            second_action = "C" if first_action == "S" else "S"
+            rows, claims = [], []
+            for op, rev, action in [(first_op, reverse_first, first_action), (next_op, reverse_next, second_action)]:
+                lhs, rhs = ("SMA(5)", "CLOSE") if rev else ("CLOSE", "SMA(5)")
+                claims.append(f"Если {lhs} {op} {rhs} — {actions[action]}.")
+                rows.append({v: action for v in (-1, 0, 1)
+                             if (symbols[op](0, v) if rev else symbols[op](v, 0))})
+            exact = all({row[v] for row in rows if v in row} == {("S" if v > 0 else "C")}
+                        for v in (-1, 0, 1))
+            text = prefix + " ".join(claims)
+            with self.subTest(text=text):
+                self.assertEqual(self.result(text) == "ready", exact)
+
+    def test_unconsumed_or_additional_period_is_rejected(self):
+        rule = " Держи Сбер, пока закрытие выше SMA(5), иначе деньги."
+        for period in [
+            "Март 2024 — февраль 2024. С 01.02.2024 по 31.03.2024.",
+            "С 01.02.2024 по 31.03.2024. С февраля до марта 2024.",
+            "За февраль и март 2024. С 01.02.2024 по 31.03.2024.",
+            "За февраль и март 2024. За февраль и март 2024.",
+            "С 01.02.2024 по 31.03.2024. До 31.03.2024.",
+        ]:
+            with self.subTest(period=period):
+                self.assertNotEqual(self.result(period + rule), "ready")
+
+    def test_multiple_comparisons_cannot_implicitly_become_union(self):
+        prefix = "Февраль и март 2024, SBER. Если закрытие выше SMA(5) — в позиции. "
+        for assertion in [
+            "Если закрытие ниже SMA(5) и закрытие не выше SMA(5) — в деньгах.",
+            "Если закрытие ниже SMA(5) и закрытие равно SMA(5) — в деньгах.",
+            "В деньгах, если CLOSE < SMA(5) и SMA(5) >= CLOSE.",
+        ]:
+            with self.subTest(assertion=assertion):
+                self.assertNotEqual(self.result(prefix + assertion), "ready")

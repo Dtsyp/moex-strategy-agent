@@ -176,6 +176,11 @@ def _period(text, area):
     if not year_tokens:
         return "missing", clean
     if endpoints:
+        # Accept one pair of exact endpoints. Any calendar expression left behind
+        # could give a different interpretation of the requested period.
+        outside = DATE_TOKEN.sub(" ", text)
+        if len(endpoints) > 2 or re.search(MONTH + r"|\b20\d{2}\b", outside):
+            return "unsupported", clean
         if {dt for dt, _ in endpoints} == {start, end}:
             if endpoints[0][0] == end and not any(label for _, label in endpoints):
                 return "unsupported", clean
@@ -230,7 +235,7 @@ def _window(clean, last_reply):
 STATE_TOKENS = (
     ("F", r"(?:во?\s+)?(?:всех\s+)?(?:остальн\w*|прочих|других|иных)\s+случа\w*|"
           r"в\s+противном\s+случае|в\s+остальн\w*\s+время|иначе"),
-    ("LE", r"(?:ниже|меньше)\s*(?:или|либо|/)\s*(?:равн\w*|на\s+уровне)|"
+    ("LE", r"при\s+равенстве\s+и\s+ниже|(?:ниже|меньше)\s*(?:или|либо|/)\s*(?:равн\w*|на\s+уровне)|"
            r"(?:равн\w*|на\s+уровне)\s*(?:или|либо|/)\s*(?:ниже|меньше)|"
            r"не\s+(?:выше|больше|превыша\w*)|<=|≤"),
     ("GE", r"(?:выше|больше)\s*(?:или|либо|/)\s*равн\w*|не\s+(?:ниже|меньше)|>=|≥"),
@@ -297,53 +302,34 @@ def _comparison_tokens(text):
     return [statement for statement in statements if statement]
 
 
-def _statement_bindings(statement):
-    """All complete syntactic bindings in one statement, including conflicting ones."""
-    if not statement:
-        yield ()
-        return
-    for size in (2, 3):
-        pair = statement[:size]
-        if len(pair) < size:
-            continue
-        actions = [tag for tag in pair if tag in ("C", "S")]
-        if len(actions) != 1 or (actions[0] != pair[0] and actions[0] != pair[-1]):
-            continue
-        states = [tag for tag in pair if tag not in ("C", "S")]
-        for suffix in _statement_bindings(statement[size:]):
-            yield tuple((state, actions[0]) for state in states) + suffix
-
-
 def _states(text):
-    from itertools import product
-
+    # Each permissible atomic relation denotes a subset of the three observable
+    # outcomes of comparing close against SMA. Assign an action to every member.
+    states = {"L": ("L",), "E": ("E",), "H": ("H",), "LE": ("L", "E"),
+              "GE": ("H", "E"), "F": ("otherwise",)}
     statements = _comparison_tokens(text)
     if not statements or sum(map(len, statements)) > 16:
         return "condition"
     if sum(statement.count("S") for statement in statements) != 1:
         return "condition"
-    options = [tuple(_statement_bindings(statement)) for statement in statements]
-    if any(not bindings for bindings in options):
-        return "condition"
-    expand = {"L": "L", "E": "E", "H": "H", "LE": "LE", "GE": "GE", "F": "F"}
-    expected = {"L": "C", "E": "C", "H": "S"}
-    outcomes = set()
-    for interpretation in product(*options):
-        actions = {}
-        for bindings in interpretation:
-            for state, action in bindings:
-                for outcome in expand[state]:
-                    if outcome in actions and actions[outcome] != action:
-                        return "condition"
-                    actions[outcome] = action
-        table = tuple(actions.get(key, actions.get("F")) for key in ("L", "E", "H"))
-        if any(actual is not None and actual != expected[key]
-               for key, actual in zip(("L", "E", "H"), table)):
+    actions = {}
+    for statement in statements:
+        # One atomic predicate and one action per declaration. Combining multiple
+        # predicates with «и» cannot silently turn their intersection into a union.
+        if len(statement) % 2:
             return "condition"
-        outcomes.add(table)
-    if outcomes == {("C", "C", "S")}:
+        for first, second in zip(statement[::2], statement[1::2]):
+            relation, action = (second, first) if first in ("C", "S") else (first, second)
+            if relation not in states or action not in ("C", "S"):
+                return "condition"
+            for outcome in states[relation]:
+                if outcome in actions and actions[outcome] != action:
+                    return "condition"
+                actions[outcome] = action
+    table = tuple(actions.get(key, actions.get("otherwise")) for key in ("L", "E", "H"))
+    if table == ("C", "C", "S"):
         return "ok"
-    if outcomes == {("C", None, "S")}:
+    if table == ("C", None, "S"):
         return "on_equal"
     return "condition"
 
@@ -399,7 +385,7 @@ _ACTION_STOCK = (r"(?:держу|держи|держать|держим|удер
                  r"(?:открываю|открыть|открой)\s+позицию|(?:остаюсь\s+)?в\s+(?:позиции|акциях|бумаге|лонге)|акции")
 _CONTRAST = (r"(?:во?\s+)?(?:всех\s+)?(?:остальных|прочих|других|иных)\s+случаях|"
              r"в\s+противном\s+случае|в\s+остальное\s+время|иначе")
-_REL = (r"(?:ниже|меньше|выше|больше)\s*(?:или|либо|/)\s*равн(?:о|а|ы|а\s+ей)|"
+_REL = (r"при\s+равенстве\s+и\s+ниже|(?:ниже|меньше|выше|больше)\s*(?:или|либо|/)\s*равн(?:о|а|ы|а\s+ей)|"
         r"(?:не\s+)?(?:выше|ниже|больше|меньше|превышает)|[<>]=?|==|[≤≥]")
 _EQ = r"(?:(?:при\s+)?равенстве|равн[оаы]|на\s+уровне)"
 # Replace only whole recognized phrases. Letters, digits and other unparsed source
@@ -413,7 +399,7 @@ _LEXER = re.compile("|".join("(?P<" + tag + ">(?<![а-яa-z0-9_])(?:" + pat
                               + ")(?![а-яa-z0-9_]))" if tag not in ("R",) else
                               "(?P<R>(?:" + pat + "))" for tag, pat in _LEXER_PARTS))
 _COMPARISON = r"(?:BRI|IRB|RIPB|BR|IR|RI|RB|R|E)"
-_PREDICATE = r"(?:F|K?" + _COMPARISON + r"(?:A" + _COMPARISON + r")?)"
+_PREDICATE = r"(?:F|K?" + _COMPARISON + r")"
 _PAIR = r"(?:[SC]K?" + _PREDICATE + r"|" + _PREDICATE + r"A?[SC])"
 _FULL_RULE = re.compile(r"A?" + _PAIR + r"(?:A?" + _PAIR + r"){1,4}")
 _HEADER = re.compile(r"^\s*(?:(?:пожалуйста[, ]+)?(?:проверь|проверить|протестируй|посчитай)"
