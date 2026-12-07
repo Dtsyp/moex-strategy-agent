@@ -1,0 +1,24 @@
+{
+  "corpus_version": "holdout-v2",
+  "end_utc": "2026-12-07T15:30:07.039072+00:00",
+  "gold_sha256": "6d125d54774c4bb7c3e418d11170846282cb2c3bf5316fc1a064ec47a949ca13",
+  "id": "b9465521-5250-4cf0-8cf8-23b3cda950f6",
+  "mode": "template",
+  "parser_sha256": "30a1d97eba34358ca2500b31ad7ce5efe094fe1b629398c1051092e50626e859",
+  "predictions_sha256": "eb71808864b699633cc4ae168bf50bf330213bf7b05766c1a80a80265668e149",
+  "rows": 12,
+  "rubric_sha256": "7c4ab204705a993e0a1ec07e538b6b0afb432c4a3e7c16a128a630ac2d3500a3",
+  "scope_sha256": "01e56cbf33d7ecf305def17e1593efa6ccea4f03238c801b7807fbc73ac454c4",
+  "start_utc": "2026-12-07T15:30:07.036045+00:00",
+  "versions": {
+    "model": [
+      "template-v1"
+    ],
+    "prompt_hash": [
+      "658c75493482969a6d9a5cb8d41c3b0444110df8c94b6d8e4a436f532c45a019"
+    ],
+    "schema_hash": [
+      "d6ef2dca97350d80f6a1b84335855603ed259d0e102b7954aa0a11c4a553daab"
+    ]
+  }
+}

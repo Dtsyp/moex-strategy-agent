@@ -1,0 +1,43 @@
+{
+  "status": "ready",
+  "rule": {
+    "symbol": "GAZP",
+    "from": "2024-02-01",
+    "to": "2024-03-31",
+    "kind": "close_above_sma",
+    "window": 2,
+    "on_equal": "cash"
+  },
+  "mode": "live",
+  "model": "Qwen2.5-1.5B-Instruct-Q4_K_M",
+  "prompt_hash": "658c75493482969a6d9a5cb8d41c3b0444110df8c94b6d8e4a436f532c45a019",
+  "schema_hash": "d6ef2dca97350d80f6a1b84335855603ed259d0e102b7954aa0a11c4a553daab",
+  "run_id": "7dd853ab908342f5892a0fd07169d4d2",
+  "attempts": 1,
+  "attempts_log": [
+    {
+      "attempt": 1,
+      "raw": "{\n  \"status\": \"ready\",\n  \"rule\": {\n    \"symbol\": \"GAZP\",\n    \"from\": \"2024-02-01\",\n    \"to\": \"2024-03-31\",\n    \"kind\": \"close_above_sma\",\n    \"window\": 2\n  \t,\n  \"on_equal\": \"cash\"\n  }\n}",
+      "reported_model": "Qwen2.5-1.5B-Instruct-Q4_K_M"
+    }
+  ],
+  "raw": "{\n  \"status\": \"ready\",\n  \"rule\": {\n    \"symbol\": \"GAZP\",\n    \"from\": \"2024-02-01\",\n    \"to\": \"2024-03-31\",\n    \"kind\": \"close_above_sma\",\n    \"window\": 2\n  \t,\n  \"on_equal\": \"cash\"\n  }\n}",
+  "validated_provider": {
+    "status": "ready",
+    "rule": {
+      "symbol": "GAZP",
+      "from": "2024-02-01",
+      "to": "2024-03-31",
+      "kind": "close_above_sma",
+      "window": 2,
+      "on_equal": "cash"
+    }
+  },
+  "guard_applied": false,
+  "latency_ms": 7217,
+  "history": [
+    "За февраль и март 2024 держи Газпром, пока закрытие выше простой скользящей средней, иначе деньги.",
+    "Окно средней — 2 торговых сессии."
+  ],
+  "tested_utc": "2026-12-07T15:15:34.864156+00:00"
+}

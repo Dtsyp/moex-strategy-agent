@@ -1,0 +1,59 @@
+{
+  "status": "passed",
+  "cases": [
+    {
+      "symbol": "SBER",
+      "mode": "replay",
+      "window": 5,
+      "slice_sha256": "61097ae27cd8f9b14b6cdc513335c18df0e0c9c948ec92c911f3ffa7e4432116",
+      "equity_points": 41,
+      "strategy_fills": 9,
+      "hold_fills": 1,
+      "verification": "passed"
+    },
+    {
+      "symbol": "GAZP",
+      "mode": "replay",
+      "window": 2,
+      "slice_sha256": "5226a7661d4a9a22fc447a9056d04847885d6e67dc9522c9c1746eb236d4a1be",
+      "equity_points": 41,
+      "strategy_fills": 18,
+      "hold_fills": 1,
+      "verification": "passed"
+    },
+    {
+      "symbol": "GAZP",
+      "mode": "template",
+      "window": 2,
+      "slice_sha256": "5226a7661d4a9a22fc447a9056d04847885d6e67dc9522c9c1746eb236d4a1be",
+      "equity_points": 41,
+      "strategy_fills": 18,
+      "hold_fills": 1,
+      "verification": "passed"
+    },
+    {
+      "symbol": "GAZP",
+      "mode": "template",
+      "window": 10,
+      "slice_sha256": "5226a7661d4a9a22fc447a9056d04847885d6e67dc9522c9c1746eb236d4a1be",
+      "equity_points": 41,
+      "strategy_fills": 6,
+      "hold_fills": 1,
+      "verification": "passed",
+      "origin": "explicit_revision_after_replay_clarification"
+    }
+  ],
+  "checks": [
+    "two_turns",
+    "confirmation_required",
+    "nonflat_rendered_price_and_drawdown",
+    "ledger_and_json",
+    "ticker_change_reset",
+    "mode_change_reset",
+    "text_change_reset",
+    "missing_replay",
+    "explicit_revision_no_defaults",
+    "separate_confirmation_and_revision_trace"
+  ],
+  "chromium_version": "131.0.6778.85"
+}

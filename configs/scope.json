@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "board": "TQBR",
+  "symbols": [
+    "SBER",
+    "GAZP"
+  ],
+  "windows": [
+    2,
+    5,
+    10
+  ],
+  "from": "2024-02-01",
+  "to": "2024-03-31",
+  "warmup_from": "2024-01-01",
+  "warmup_sessions": {
+    "SBER": 21,
+    "GAZP": 21
+  },
+  "dataset": "market",
+  "source": "moex_iss_archived",
+  "sessions_per_symbol": 40
+}

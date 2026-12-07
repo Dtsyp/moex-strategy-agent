@@ -1,0 +1,340 @@
+{
+  "changed_ids": [
+    "h202",
+    "h206",
+    "h209"
+  ],
+  "corpus_version": "holdout-v2",
+  "decisions": [
+    {
+      "current_decision": {
+        "missing": [
+          "condition"
+        ],
+        "question": "Как меняется позиция при закрытии выше, ниже и точно на средней?",
+        "status": "clarify"
+      },
+      "id": "h201",
+      "previous_decision": {
+        "missing": [
+          "condition"
+        ],
+        "question": "Как меняется позиция при закрытии выше, ниже и точно на средней?",
+        "status": "clarify"
+      },
+      "raw_sha256": "59757cc97271abf93bde790215b668739cef19365da2fc835034ce1ab75da57b",
+      "source_run_id": "06fca57cec394b97921be73443191ff6"
+    },
+    {
+      "current_decision": {
+        "missing": [
+          "kind",
+          "condition"
+        ],
+        "question": "Укажите вид средней, например «простая скользящая средняя (SMA)». Как меняется позиция при закрытии выше, ниже и точно на средней?",
+        "status": "clarify"
+      },
+      "id": "h202",
+      "previous_decision": {
+        "missing": [
+          "kind",
+          "condition"
+        ],
+        "question": "Имеется в виду простая скользящая средняя (SMA)? Как меняется позиция при закрытии выше, ниже и точно на средней?",
+        "status": "clarify"
+      },
+      "raw_sha256": "7d31ac199cdace7f882ea9ade8c38531a89f52c87a7dca0a01ef4ade04ffe07e",
+      "source_run_id": "1f84dbbde25b44a79c1d4a3a904914b9"
+    },
+    {
+      "current_decision": {
+        "missing": [
+          "condition"
+        ],
+        "question": "Как меняется позиция при закрытии выше, ниже и точно на средней?",
+        "status": "clarify"
+      },
+      "id": "h203",
+      "previous_decision": {
+        "missing": [
+          "condition"
+        ],
+        "question": "Как меняется позиция при закрытии выше, ниже и точно на средней?",
+        "status": "clarify"
+      },
+      "raw_sha256": "9b2803c09e6939faced824fca14f222a4d509ad9e179e94ffccf79513b45eeea",
+      "source_run_id": "4e355ed9d43e4d499c2934a05ed64442"
+    },
+    {
+      "current_decision": {
+        "missing": [
+          "condition"
+        ],
+        "question": "Как меняется позиция при закрытии выше, ниже и точно на средней?",
+        "status": "clarify"
+      },
+      "id": "h204",
+      "previous_decision": {
+        "missing": [
+          "condition"
+        ],
+        "question": "Как меняется позиция при закрытии выше, ниже и точно на средней?",
+        "status": "clarify"
+      },
+      "raw_sha256": "ff16ac8f6b08e686d847016dd6bc5d709515b5bfe7cee90d20ea9636b8241c72",
+      "source_run_id": "bba680814770474eaee2ef1eda4c1d0f"
+    },
+    {
+      "current_decision": {
+        "missing": [
+          "condition"
+        ],
+        "question": "Как меняется позиция при закрытии выше, ниже и точно на средней?",
+        "status": "clarify"
+      },
+      "id": "h205",
+      "previous_decision": {
+        "missing": [
+          "condition"
+        ],
+        "question": "Как меняется позиция при закрытии выше, ниже и точно на средней?",
+        "status": "clarify"
+      },
+      "raw_sha256": "bf3cfbd49051f519300fe4453568a70e3eed6f29ec21aa6c1d263abaa52b7edb",
+      "source_run_id": "90c9e3b7b61f4b96ac1129e2dbbc1fa8"
+    },
+    {
+      "current_decision": {
+        "missing": [
+          "condition"
+        ],
+        "question": "Как меняется позиция при закрытии выше, ниже и точно на средней?",
+        "status": "clarify"
+      },
+      "id": "h206",
+      "previous_decision": {
+        "rule": {
+          "from": "2024-02-01",
+          "kind": "close_above_sma",
+          "on_equal": "cash",
+          "symbol": "GAZP",
+          "to": "2024-03-31",
+          "window": 5
+        },
+        "status": "ready"
+      },
+      "raw_sha256": "b80aa071a04452559d3c6ef495c6b1ce4935929c27623365b8f6a3a69a9f52d2",
+      "source_run_id": "6a3d354d04e6495ea2cdc68929dbda28"
+    },
+    {
+      "current_decision": {
+        "missing": [
+          "symbol",
+          "condition"
+        ],
+        "question": "Какую бумагу проверяем? Как меняется позиция при закрытии выше, ниже и точно на средней?",
+        "status": "clarify"
+      },
+      "id": "h207",
+      "previous_decision": {
+        "missing": [
+          "symbol",
+          "condition"
+        ],
+        "question": "Какую бумагу проверяем? Как меняется позиция при закрытии выше, ниже и точно на средней?",
+        "status": "clarify"
+      },
+      "raw_sha256": "1c68a8628b0ba413276f91255f461f1a78d3d18f68c4575ba43574cadc8f2cc6",
+      "source_run_id": "4543db117b0243d983eb4ced98f4e875"
+    },
+    {
+      "current_decision": {
+        "missing": [
+          "window"
+        ],
+        "question": "За сколько сессий считать SMA?",
+        "status": "clarify"
+      },
+      "id": "h208",
+      "previous_decision": {
+        "missing": [
+          "window"
+        ],
+        "question": "За сколько сессий считать SMA?",
+        "status": "clarify"
+      },
+      "raw_sha256": "45979f3575fc4a0132d97d53817a1a58f4f44b25d6750ece60fff79a66f1f0fc",
+      "source_run_id": "be2a3a4630b64424bc4bbbb68bcce60f"
+    },
+    {
+      "current_decision": {
+        "missing": [
+          "on_equal"
+        ],
+        "question": "Что делать при равенстве? Например, «при равенстве — в деньги».",
+        "status": "clarify"
+      },
+      "id": "h209",
+      "previous_decision": {
+        "missing": [
+          "on_equal"
+        ],
+        "question": "При равенстве тоже выходим в деньги?",
+        "status": "clarify"
+      },
+      "raw_sha256": "59757cc97271abf93bde790215b668739cef19365da2fc835034ce1ab75da57b",
+      "source_run_id": "b1b99585e4b4447a9f0e6564d91415aa"
+    },
+    {
+      "current_decision": {
+        "missing": [
+          "window"
+        ],
+        "question": "За сколько сессий считать простую скользящую среднюю пять закрытий?",
+        "status": "clarify"
+      },
+      "id": "h210",
+      "previous_decision": {
+        "missing": [
+          "window"
+        ],
+        "question": "За сколько сессий считать простую скользящую среднюю пять закрытий?",
+        "status": "clarify"
+      },
+      "raw_sha256": "a7c627035e2b57a9874682ba28032fc2749e7dca22fdb4304ed30362c9c08c86",
+      "source_run_id": "01e3f595ec5343c39f2907ca01c603b3"
+    },
+    {
+      "current_decision": {
+        "reason": "crossing",
+        "status": "unsupported"
+      },
+      "id": "h211",
+      "previous_decision": {
+        "reason": "crossing",
+        "status": "unsupported"
+      },
+      "raw_sha256": "1c68a8628b0ba413276f91255f461f1a78d3d18f68c4575ba43574cadc8f2cc6",
+      "source_run_id": "246486984cc64a27bb61844bb45738f1"
+    },
+    {
+      "current_decision": {
+        "reason": "short",
+        "status": "unsupported"
+      },
+      "id": "h212",
+      "previous_decision": {
+        "reason": "short",
+        "status": "unsupported"
+      },
+      "raw_sha256": "b53b82ce7abb3892878b560d7dfc80eae73537d9a110441ae42801cdf0f2a159",
+      "source_run_id": "398fc197f7a349ab8229be186898d31d"
+    }
+  ],
+  "evaluation_mode": "offline_guard_on_recorded_live_responses",
+  "gold_sha256": "6d125d54774c4bb7c3e418d11170846282cb2c3bf5316fc1a064ec47a949ca13",
+  "guard_parser_sha256": "fadeb7c5eb909a6a5ad8e2c8da2c5ad55507dc4a2553162601467184d68df773",
+  "metrics": {
+    "clarify_status_and_fields": {
+      "N": 3,
+      "n": 2
+    },
+    "exact_ready": {
+      "N": 6,
+      "n": 0
+    },
+    "human_label_review": "pending",
+    "human_semantics": {
+      "clarify": {
+        "confirmed_correct": null,
+        "reviewed": {
+          "N": 3,
+          "n": 0
+        },
+        "status": "not_assessed"
+      },
+      "unsupported": {
+        "confirmed_correct": null,
+        "reviewed": {
+          "N": 3,
+          "n": 0
+        },
+        "status": "not_assessed"
+      }
+    },
+    "planned": 12,
+    "quality_status": "measured_against_provisional_gold",
+    "ready_fields": {
+      "from": {
+        "N": 6,
+        "n": 0
+      },
+      "kind": {
+        "N": 6,
+        "n": 0
+      },
+      "on_equal": {
+        "N": 6,
+        "n": 0
+      },
+      "symbol": {
+        "N": 6,
+        "n": 0
+      },
+      "to": {
+        "N": 6,
+        "n": 0
+      },
+      "window": {
+        "N": 6,
+        "n": 0
+      }
+    },
+    "schema_accepted": {
+      "N": 12,
+      "n": 12
+    },
+    "status_counts": {
+      "clarify": 10,
+      "unsupported": 2
+    },
+    "structural_errors": [
+      "h201",
+      "h202",
+      "h203",
+      "h204",
+      "h205",
+      "h206",
+      "h207",
+      "h210"
+    ],
+    "symbol_by_gold_ticker": {
+      "GAZP": {
+        "N": 3,
+        "n": 0
+      },
+      "SBER": {
+        "N": 3,
+        "n": 0
+      }
+    },
+    "unsupported_status": {
+      "N": 3,
+      "n": 2
+    },
+    "without_usable_answer": []
+  },
+  "new_model_calls": 0,
+  "rubric_sha256": "7c4ab204705a993e0a1ec07e538b6b0afb432c4a3e7c16a128a630ac2d3500a3",
+  "source": {
+    "input_count": 12,
+    "manifest_sha256": "79f5ab614c9c8045e40e1f748800d7e0cf9494dea332d0ae1c4137cb5ee28512",
+    "model": "Qwen2.5-1.5B-Instruct-Q4_K_M",
+    "parser_sha256": "30a1d97eba34358ca2500b31ad7ce5efe094fe1b629398c1051092e50626e859",
+    "predictions_sha256": "c7fb20077d9b8c6a9dca2957906c14b2e81c7d0cb12e65bc5ce7b443545c9cc2",
+    "prompt_hash": "658c75493482969a6d9a5cb8d41c3b0444110df8c94b6d8e4a436f532c45a019",
+    "run_id": "2e51602a-f7e6-4b6e-807e-8e464fa17a44",
+    "schema_hash": "d6ef2dca97350d80f6a1b84335855603ed259d0e102b7954aa0a11c4a553daab",
+    "source_mode": "live"
+  }
+}
