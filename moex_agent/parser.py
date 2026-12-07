@@ -130,6 +130,10 @@ SYMBOL_ALIASES = {"SBER": r"\b(?:sber|сбер(?:банк)?(?:а|у|ом|е)?)\b
 MONTHS = ("январ", "феврал", "март", "апрел", "ма[йяе]", "июн", "июл", "август",
           "сентябр", "октябр", "ноябр", "декабр")
 MONTH = r"\b(?:" + "|".join(MONTHS) + r")\w*\b"
+NAMED_RANGE = re.compile(
+    r"\b(?:феврал[ьея](?:\s+2024)?\s+(?:и|по)\s+март(?:е|а)?"
+    r"|февраль(?:\s+2024)?\s*[-—–]\s*март)\s+2024\b"
+)
 DATE_TOKEN = re.compile(
     r"\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}([./-])\d{1,2}\1\d{4})\b|"
     r"\b\d{1,2}\s+" + MONTH + r"(?:\s+20\d{2})?"
@@ -178,13 +182,16 @@ def _period(text, area):
             return "ok", clean
         # An isolated precise endpoint and two month names do not specify a full date range.
         return "missing", clean
-    # Named whole months represent the v1 interval only.
-    full_months = ((start.isoformat(), end.isoformat()) == ("2024-02-01", "2024-03-31")
-                   and months == [2, 3])
-    if (len(months) == 1 and re.search(r"\b(?:за|только в)\s+" + MONTH, text)) or re.search(
-            r"\b(?:с|от)\s+марта?\b|\b(?:до|по)\s+феврал", text):
+    # Named calendar months must form one explicitly ordered inclusive range.
+    # «До марта» can refer to the start of March. Do not invent an end date.
+    if len(months) == 1 and re.search(r"\b(?:за|только в)\s+" + MONTH, text):
         return "unsupported", clean
-    return ("ok" if full_months else "missing"), clean
+    if len(months) != 2 or len(re.findall(MONTH, text)) != 2:
+        return "missing", clean
+    named = NAMED_RANGE.search(text)
+    if not named or (start.isoformat(), end.isoformat()) != ("2024-02-01", "2024-03-31"):
+        return "missing", clean
+    return "ok", clean
 
 
 NUMBER = (r"(?:\d{1,4}|два|две|двух|двумя|пять|пяти|пятью|десять|десяти|десятью|"
@@ -248,10 +255,14 @@ REVERSED = {"H": "L", "L": "H", "LE": "GE", "GE": "LE", "E": "E"}
 
 def _comparison_tokens(text):
     """Put every comparison in close-to-SMA order before assigning position outcomes."""
-    parts = re.split(r"[,;.!?\n]", text)
-    tokens = []
+    parts = re.split(r"([,;.!?\n])", text)
+    statements = [[]]
     last_subject = None
     for clause in parts:
+        if clause in (".", ";", "!", "?", "\n"):
+            if statements[-1]:
+                statements.append([])
+            continue
         operands = list(OPERAND.finditer(clause))
         states = list(STATE_REGEX.finditer(clause))
         comparisons = [m for m in states if m.lastgroup in COMPARISONS]
@@ -278,46 +289,63 @@ def _comparison_tokens(text):
             else:
                 last_subject = subject
             normalized[cmp.start()] = REVERSED[cmp.lastgroup] if subject == "sma" else cmp.lastgroup
-        tokens.extend(normalized.get(m.start(), m.lastgroup) for m in states)
-    return tokens
+        local = [normalized.get(m.start(), m.lastgroup) for m in states]
+        # Treat consecutive action synonyms inside *one clause* as one action.
+        # A new declaration separated by punctuation always keeps its own action.
+        statements[-1].extend(tag for i, tag in enumerate(local)
+                              if i == 0 or tag not in ("S", "C") or tag != local[i-1])
+    return [statement for statement in statements if statement]
+
+
+def _statement_bindings(statement):
+    """All complete syntactic bindings in one statement, including conflicting ones."""
+    if not statement:
+        yield ()
+        return
+    for size in (2, 3):
+        pair = statement[:size]
+        if len(pair) < size:
+            continue
+        actions = [tag for tag in pair if tag in ("C", "S")]
+        if len(actions) != 1 or (actions[0] != pair[0] and actions[0] != pair[-1]):
+            continue
+        states = [tag for tag in pair if tag not in ("C", "S")]
+        for suffix in _statement_bindings(statement[size:]):
+            yield tuple((state, actions[0]) for state in states) + suffix
 
 
 def _states(text):
-    tokens = _comparison_tokens(text)
-    # Consecutive synonyms ("купить и держать", "продаю и в деньги") describe one action.
-    tokens = [v for i, v in enumerate(tokens) if i == 0 or v != tokens[i - 1]]
-    if not tokens or "H" not in tokens or "S" not in tokens:
+    from itertools import product
+
+    statements = _comparison_tokens(text)
+    if not statements or sum(map(len, statements)) > 16:
         return "condition"
-    # Try both syntaxes: "выше — акции, иначе — деньги" and "акции, пока выше; деньги, если ниже".
-    # The user may change word order between clauses. Enumerate pairs bounded by clause breaks.
-    # Dynamic programming enumerates adjacent comparisons with one action, in either order.
-    valid_states = {"S": {"H"}, "C": {"L", "E", "LE", "F"}}
-    def choices(offset, known):
-        if offset == len(tokens):
-            if "H" not in known:
-                return set()
-            return {frozenset(known)}
-        outcomes = set()
-        for length in (2, 3):
-            group = tokens[offset:offset+length]
-            if len(group) < length:
-                continue
-            actions = [v for v in group if v in ("S", "C")]
-            if len(actions) != 1 or group[0] not in ("S", "C") and group[-1] not in ("S", "C"):
-                continue
-            states = {v for v in group if v not in ("S", "C")}
-            if states <= valid_states[actions[0]]:
-                outcomes.update(choices(offset + length, known | states))
-        return outcomes
-    # Conservative upper bound for highly repetitive/contradictory instructions.
-    if len(tokens) > 16:
+    if sum(statement.count("S") for statement in statements) != 1:
         return "condition"
-    options = choices(0, set())
-    if not options:
+    options = [tuple(_statement_bindings(statement)) for statement in statements]
+    if any(not bindings for bindings in options):
         return "condition"
-    if any("F" in states or "LE" in states or {"L", "E"} <= states for states in options):
+    expand = {"L": "L", "E": "E", "H": "H", "LE": "LE", "GE": "GE", "F": "F"}
+    expected = {"L": "C", "E": "C", "H": "S"}
+    outcomes = set()
+    for interpretation in product(*options):
+        actions = {}
+        for bindings in interpretation:
+            for state, action in bindings:
+                for outcome in expand[state]:
+                    if outcome in actions and actions[outcome] != action:
+                        return "condition"
+                    actions[outcome] = action
+        table = tuple(actions.get(key, actions.get("F")) for key in ("L", "E", "H"))
+        if any(actual is not None and actual != expected[key]
+               for key, actual in zip(("L", "E", "H"), table)):
+            return "condition"
+        outcomes.add(table)
+    if outcomes == {("C", "C", "S")}:
         return "ok"
-    return "on_equal"
+    if outcomes == {("C", None, "S")}:
+        return "on_equal"
+    return "condition"
 
 
 # Only a complete, isolated statement of the supported execution convention is removable.
@@ -410,7 +438,7 @@ def _fully_recognized(history):
     # Capitalization of the original text has already been folded. The uppercase markers
     # now come only from the lexer. Ellipses, foreign symbols and unparsed words fail.
     skeleton = re.sub(r"[\s,.;:!?—–-]+", "", " ".join(pieces))
-    return bool(_FULL_RULE.fullmatch(skeleton))
+    return skeleton.count("S") == 1 and bool(_FULL_RULE.fullmatch(skeleton))
 
 
 def _guard_ready(history, proposal, area):

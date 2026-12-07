@@ -233,7 +233,7 @@
   ],
   "evaluation_mode": "offline_guard_on_recorded_live_responses",
   "gold_sha256": "6d125d54774c4bb7c3e418d11170846282cb2c3bf5316fc1a064ec47a949ca13",
-  "guard_parser_sha256": "be10c1e4292c57c097e5e2d4f2d4b9251f8446410c4a6cd78adec2b45b34ac9d",
+  "guard_parser_sha256": "cad04d0ec66a9c2639025089347d292da054bee25c94cec9734990a13e6f92eb",
   "metrics": {
     "clarify_status_and_fields": {
       "N": 3,

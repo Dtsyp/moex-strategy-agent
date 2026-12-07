@@ -231,3 +231,60 @@ class CompleteInstructionTests(unittest.TestCase):
         text = "Февраль и март 2024, GAZP: если закрытие выше SMA(5), держу, если ниже, продаю."
         self.assertNotEqual(self.apply([text, "Да."])["status"], "ready")
         self.assertEqual(self.apply([text, "При равенстве — в деньги."])["status"], "ready")
+
+class PeriodAndOutcomeTableTests(unittest.TestCase):
+    def result(self, text, extra=None):
+        history = [text] + ([extra] if extra else [])
+        raw = json.dumps(parser._rule("SBER", 5, parser.scope()))
+        return parser.validate_recorded_provider(history, raw)["status"]
+
+    def test_out_of_order_or_ambiguous_named_months_stop_before_confirmation(self):
+        rule = " Держи Сбер, пока закрытие выше SMA(5), иначе деньги."
+        for period in ["Период март 2024 — февраль 2024.", "С февраля 2024 до марта 2024.",
+                       "С февраля до марта 2024.", "С марта по февраль 2024.", "До февраля и марта 2024."]:
+            with self.subTest(period=period):
+                self.assertNotEqual(self.result(period + rule, "Окно средней — 5 торговых сессий."), "ready")
+        for period in ["За февраль и март 2024.", "С февраля по март 2024 включительно.",
+                       "С 01.02.2024 по 31.03.2024."]:
+            self.assertEqual(self.result(period + rule), "ready")
+
+    def test_contradictory_or_unbound_clauses_cannot_share_actions(self):
+        prefix = "За февраль и март 2024, SBER. "
+        for clauses in [
+            "Если закрытие выше SMA(5) — в позиции. В позиции, если закрытие ниже SMA(5). При равенстве — в деньгах.",
+            "Если закрытие выше SMA(5) — в позиции, в позиции, если закрытие ниже SMA(5). При равенстве — в деньгах.",
+            "Закрытие выше SMA(5) — деньги. Закрытие ниже SMA(5) — в позиции. При равенстве — в деньгах.",
+            "Если закрытие выше SMA(5) — в позиции. Если ниже. При равенстве — в деньгах.",
+            "Если закрытие выше SMA(5) — в позиции. Если ниже — деньги. При равенстве — в позиции.",
+            "Если закрытие выше SMA(5) — в позиции. Если закрытие выше SMA(5) — в деньгах. Иначе деньги.",
+        ]:
+            with self.subTest(clauses=clauses):
+                self.assertNotEqual(self.result(prefix + clauses), "ready")
+
+    def test_full_table_can_be_written_with_actions_first_or_with_a_default_branch(self):
+        prefix = "За февраль и март 2024, SBER. "
+        for clauses in [
+            "В позиции, если закрытие выше SMA(5). В деньгах, если ниже. В деньгах при равенстве.",
+            "Если закрытие выше SMA(5) — в позиции. Иначе деньги.",
+            "Если закрытие не выше SMA(5) — в деньгах, иначе в позиции.",
+        ]:
+            with self.subTest(clauses=clauses):
+                self.assertEqual(self.result(prefix + clauses), "ready")
+
+    def test_all_three_state_assignments_with_word_order_and_clause_separators(self):
+        from itertools import permutations, product
+
+        comparisons = {"H": "закрытие выше SMA(5)", "L": "закрытие ниже SMA(5)", "E": "при равенстве"}
+        positions = {"S": "в позиции", "C": "в деньгах"}
+        for order in permutations("LHE"):
+            for sides in product("CS", repeat=3):
+                is_strategy = dict(zip(order, sides)) == {"L": "C", "H": "S", "E": "C"}
+                for reversed_clause in product([False, True], repeat=3):
+                    claims = []
+                    for relation, side, action_first in zip(order, sides, reversed_clause):
+                        price, action = comparisons[relation], positions[side]
+                        claims.append(f"{action}, если {price}" if action_first else f"{price} — {action}")
+                    for separator in (". ", "; ", ", "):
+                        text = "Февраль и март 2024, SBER. " + separator.join(claims) + "."
+                        with self.subTest(text=text):
+                            self.assertEqual(self.result(text) == "ready", is_strategy)
