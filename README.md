@@ -4,7 +4,7 @@
 
 **Демо без установки.** Скачайте [интерактивный пример](reports/demo.html) кнопкой **Download raw file** и откройте HTML в браузере. Выберите SBER или GAZP и окно средней, подтвердите правило. Доступны шесть ранее рассчитанных сценариев. Для своей фразы и нового вызова LLM используйте приложение ниже.
 
-[Отчёт ЧП2](reports/checkpoint-2.md) · [Оценка текущей версии](eval/runs/holdout-v2/errors.md) · [Скриншот приложения](reports/demo-screen.png)
+[Отчёт ЧП2](reports/checkpoint-2.md) · [Оценка разбора](reports/checkpoint-2.md#разбор-фраз-и-первые-метрики) · [Скриншот приложения](reports/demo-screen.png)
 
 ## Запуск приложения
 
@@ -48,6 +48,7 @@ python -m moex_agent.demo_cases --out runs/local/demo
 python -m moex_agent.offline_demo --runs runs/local/demo --output runs/local/demo.html
 python -m moex_agent.evaluation score --run eval/runs/cp2
 python -m moex_agent.evaluation score --corpus eval/holdout-v2 --run eval/runs/holdout-v2
+python -m moex_agent.evaluation score --corpus eval/holdout-v2 --run eval/runs/release-check
 ```
 
 Для отдельного запуска из консоли передайте исходную фразу и ответ на уточнение. Проверьте карточку в сохранённом JSON и вставьте её `confirmation_id` во вторую команду. Повторно вызывать модель для подтверждения не требуется.

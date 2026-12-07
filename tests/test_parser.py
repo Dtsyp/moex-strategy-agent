@@ -136,3 +136,48 @@ class GuardLanguageTests(unittest.TestCase):
                        "В позиции при закрытии не ниже SMA(5), иначе в деньгах."]:
             with self.subTest(phrase=phrase):
                 self.assertNotEqual(self.guard("GAZP, за февраль и март 2024. " + phrase)["status"], "ready")
+
+class ExecutionAndOperandsTests(unittest.TestCase):
+    def setUp(self):
+        self.area = parser.scope()
+        self.proposal = parser._rule("SBER", 5, self.area)
+
+    def guard(self, text):
+        return parser._guard_ready([text], self.proposal, self.area)
+
+    def test_fill_price_lag_size_and_cost_cannot_override_experiment(self):
+        base = "За февраль и март 2024 держи Сбер, пока закрытие выше простой скользящей средней за 5 сессий, иначе деньги."
+        for extra in ["Исполнение по закрытию.", "Продай по цене закрытия.", "Покупай на открытии дня.",
+                      "Исполнение через две торговые сессии.", "Задержка исполнения один день.",
+                      "Позиция на половину депозита.", "Размер позиции 5 акций.", "Комиссия нулевая.",
+                      "Проскальзывание равно нулю.", "Торгуй по close."]:
+            with self.subTest(extra=extra):
+                self.assertNotEqual(self.guard(base + " " + extra)["status"], "ready")
+        supported = " Сигнал по закрытию, исполнение на открытии следующей торговой сессии."
+        self.assertEqual(self.guard(base + supported)["status"], "ready")
+
+    def test_rejects_temporally_shifted_close(self):
+        for price in ["предыдущее закрытие", "вчерашнее закрытие", "закрытие позавчера",
+                      "previous CLOSE", "закрытие прошлой сессии"]:
+            text = f"Февраль и март 2024. Держу Сбер, пока {price} выше SMA(5), иначе деньги."
+            with self.subTest(price=price):
+                self.assertNotEqual(self.guard(text)["status"], "ready")
+
+    def test_swapping_operands_changes_relation(self):
+        for comparison in ["SMA(5) выше цены закрытия", "закрытие < SMA(5)", "SMA(5) > CLOSE",
+                           "SMA(5) не выше текущего закрытия", "закрытие цены > CLOSE"]:
+            text = f"Февраль и март 2024. Держу Сбер, пока {comparison}, иначе деньги."
+            with self.subTest(comparison=comparison):
+                self.assertNotEqual(self.guard(text)["status"], "ready")
+        for comparison in ["SMA(5) ниже цены закрытия", "закрытие > SMA(5)", "SMA(5) < CLOSE"]:
+            text = f"Февраль и март 2024. Держу Сбер, пока {comparison}, иначе деньги."
+            with self.subTest(comparison=comparison):
+                self.assertEqual(self.guard(text)["status"], "ready")
+
+    def test_opposite_subjects_across_two_explicit_clauses(self):
+        prefix = "Февраль и март 2024, SBER. "
+        for rule in ["Если SMA(5) < CLOSE — в позиции, если SMA(5) >= CLOSE — в деньгах.",
+                     "Если CLOSE <= SMA(5) — в деньгах, если SMA(5) < CLOSE — в позиции.",
+                     "Если SMA(5) не ниже цены закрытия — в деньгах, если SMA(5) ниже цены закрытия — в позиции."]:
+            with self.subTest(rule=rule):
+                self.assertEqual(self.guard(prefix + rule)["status"], "ready")

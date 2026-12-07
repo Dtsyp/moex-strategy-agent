@@ -229,7 +229,7 @@ STATE_TOKENS = (
     ("GE", r"(?:выше|больше)\s*(?:или|либо|/)\s*равн\w*|не\s+(?:ниже|меньше)|>=|≥"),
     ("H", r"выше|больше|превыша\w*|>"),
     ("L", r"ниже|меньше|<"),
-    ("E", r"(?:при\s+)?равенств\w*|равн[ыоае]\b|совпада\w*|на\s+уровне"),
+    ("E", r"(?:при\s+)?равенств\w*|равн[ыоае]\b|совпада\w*|на\s+уровне|==(?![=])"),
     ("C", r"(?:остава\w*|остаюсь|нахожусь|держ\w*)\s+(?:в\s+)?(?:деньг\w*|денеж\w*|к[еэ]ш\w*)|"
           r"(?:держ\w*|остав\w*)\s+наличн\w*|деньг\w*|денеж\w*|к[еэ]ш\w*|вне\s+(?:рынка|позиции)|"
           r"без\s+(?:акци\w*|позиции)|выход\w*|выхо[дж]\w*|прода\w*|закрыва\w*\s+позици\w*|"
@@ -240,8 +240,50 @@ STATE_TOKENS = (
 STATE_REGEX = re.compile("|".join("(?P<" + key + ">" + expr + ")" for key, expr in STATE_TOKENS))
 
 
+OPERAND = re.compile(r"(?P<close>закрыти\w*|закрыл(?:ась|ся)|закрыва(?:ется|лась)|\bclose\b)|"
+                     r"(?P<sma>\bsma(?=\b|\d)|средн\w*)")
+COMPARISONS = {"H", "L", "LE", "GE", "E"}
+REVERSED = {"H": "L", "L": "H", "LE": "GE", "GE": "LE", "E": "E"}
+
+
+def _comparison_tokens(text):
+    """Put every comparison in close-to-SMA order before assigning position outcomes."""
+    parts = re.split(r"[,;.!?\n]", text)
+    tokens = []
+    last_subject = None
+    for clause in parts:
+        operands = list(OPERAND.finditer(clause))
+        states = list(STATE_REGEX.finditer(clause))
+        comparisons = [m for m in states if m.lastgroup in COMPARISONS]
+        normalized = {}
+        for i, cmp in enumerate(comparisons):
+            # Bind operands only within the current comparison, never across a clause break.
+            start = comparisons[i-1].end() if i else 0
+            end = comparisons[i+1].start() if i+1 < len(comparisons) else len(clause)
+            left = [m for m in operands if start <= m.start() and m.end() <= cmp.start()]
+            right = [m for m in operands if cmp.end() <= m.start() < end]
+            subject = left[-1].lastgroup if left else None
+            if right:
+                obj = right[0].lastgroup
+                if subject == obj:
+                    # Example: close > close, even if an SMA is mentioned elsewhere.
+                    return []
+                if not subject:
+                    subject = "sma" if obj == "close" else "close"
+            subject = subject or last_subject
+            if not subject:
+                # An isolated nominal equality does not depend on operand order.
+                if cmp.lastgroup != "E":
+                    return []
+            else:
+                last_subject = subject
+            normalized[cmp.start()] = REVERSED[cmp.lastgroup] if subject == "sma" else cmp.lastgroup
+        tokens.extend(normalized.get(m.start(), m.lastgroup) for m in states)
+    return tokens
+
+
 def _states(text):
-    tokens = [m.lastgroup for m in STATE_REGEX.finditer(text)]
+    tokens = _comparison_tokens(text)
     # Consecutive synonyms ("купить и держать", "продаю и в деньги") describe one action.
     tokens = [v for i, v in enumerate(tokens) if i == 0 or v != tokens[i - 1]]
     if not tokens or "H" not in tokens or "S" not in tokens:
@@ -296,7 +338,7 @@ RULE_WORDS = re.compile(
     r"проч\w*|ины[ехм]|противн\w*|наличн\w*|к[еэ]ш\w*|деньг\w*|денеж\w*|рынк\w*|"
     r"днем|день|дн\w*|ежеднев\w*|торг\w*|сесси\w*|свеч\w*|бар\w*|"
     r"средн\w*|прост\w*|скользя\w*|арифметич\w*|усреднен\w*|значени\w*|индикатор\w*|"
-    r"окн\w*|длин\w*|последн\w*|параметр\w*|два|две|двух\w*|двумя|пят[ьи]\w*|десят[ьи]\w*|"
+    r"окн\w*|длин\w*|последн\w*|параметр\w*|текущ\w*|два|две|двух\w*|двумя|пят[ьи]\w*|десят[ьи]\w*|"
     r"цен[еуыа]?|котировк\w*|закры\w*|равн\w*|равенств\w*|совпад\w*|уровн\w*|"
     r"выше|ниже|больше|меньше|превыш\w*|строго|"
     r"актив\w*|держ\w*|удерж\w*|влад\w*|лонг\w*|покуп\w*|куп\w*|вход\w*|вхож\w*|"
@@ -306,12 +348,33 @@ RULE_WORDS = re.compile(
 )
 
 
+# Only a complete, isolated statement of the supported execution convention is removable.
+# All other explicit fill/cost/quantity/time overrides require a separate product contract.
+STANDARD_EXECUTION = re.compile(
+    r"(?:^|(?<=[.;]))\s*(?:сигнал\s+(?:по|на)\s+(?:текущ\w*\s+)?закрыти\w*\s*[,;]\s*)?"
+    r"исполнение\s+на\s+(?:следующем\s+открытии|открытии\s+следующей\s+(?:торговой\s+)?сессии)"
+    r"\s*(?=[.;]|$)")
+OUT_OF_SCOPE_EXECUTION = re.compile(
+    r"исполне\w*|исполня\w*|исполнить|заявк\w*|ордер\w*|\b(?:fill|execution|fee|lag|delay|slippage)\b|"
+    r"комисси\w*|проскальзыван\w*|задерж\w*|отлож\w*|лаг(?:ом|и|а)?\b|через\s+|спустя\s+|"
+    r"в\s+(?:тот\s+же|день\s+сигнала)|размер\w*|капитал\w*|депозит\w*|дол(?:я|ю|ей)\b|"
+    r"лот(?:а|ов|ами|ом|ы)?\b|половин\w*|\bчаст[ьи]ю?\b|предыдущ\w*|вчера\w*|позавчера\w*|"
+    r"прошл\w*\s+(?:дн\w*|цен\w*|сесси\w*|закрыти\w*|открыти\w*)|\b(?:previous|yesterday|prior|shifted)\b|"
+    r"(?:покуп\w*|куп\w*|прода\w*|вход\w*|выйти|выход\w*|торгу\w*|сделк\w*)\s+"
+    r"(?:(?:акци\w*|бумаг\w*)\s+)?(?:по|на)\s+(?:цене\s+)?(?:закрыти\w*|открыти\w*|close|open)\b|"
+    r"цен\w*\s+открыти|\bopen\b|открыти\w*\s+(?:дня|сессии)|следующ\w*\s+(?:закрыти|сесси|дн)"
+)
+
+
 def _guard_ready(history, proposal, area):
     """Check evidence for executable proposals. Only a complete positive decision can reach confirmation."""
     if proposal["status"] != "ready":
         return proposal
     rule = proposal["rule"]
     text = " ".join(history).casefold().replace("ё", "е")
+    text = STANDARD_EXECUTION.sub(" ", text)
+    if OUT_OF_SCOPE_EXECUTION.search(text):
+        return {"status": "unsupported", "reason": "condition"}
     for pattern, code in [
         (r"пересеч|пересек", "crossing"), (r"шорт|коротк\w* позици", "short"),
         (r"\brsi\b|\bema\b|экспоненциальн|взвешенн|macd|боллинджер", "indicator"),

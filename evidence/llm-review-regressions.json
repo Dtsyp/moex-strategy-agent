@@ -1,0 +1,79 @@
+{
+  "tested_utc": "2026-12-07T15:30:15.960375+00:00",
+  "parser_sha256": "30a1d97eba34358ca2500b31ad7ce5efe094fe1b629398c1051092e50626e859",
+  "cases": [
+    {
+      "id": "execution_at_close",
+      "history": [
+        "За февраль и март 2024 держи Сбер, пока закрытие выше простой скользящей средней за 5 сессий, иначе деньги. Исполнение по закрытию."
+      ],
+      "status": "unsupported",
+      "reason": "condition",
+      "mode": "live",
+      "model": "Qwen2.5-1.5B-Instruct-Q4_K_M",
+      "prompt_hash": "658c75493482969a6d9a5cb8d41c3b0444110df8c94b6d8e4a436f532c45a019",
+      "schema_hash": "d6ef2dca97350d80f6a1b84335855603ed259d0e102b7954aa0a11c4a553daab",
+      "run_id": "0090cea0c9664f1684a9d6508c11ca8d",
+      "attempts": 1,
+      "attempts_log": [
+        {
+          "attempt": 1,
+          "raw": "{\"status\":\"ready\",\"rule\":{\"symbol\":\"SBER\",\"from\":\"2024-02-01\",\"to\":\"2024-03-31\",\"kind\":\"close_above_sma\",\"window\":5,\"on_equal\":\"cash\"}}",
+          "reported_model": "Qwen2.5-1.5B-Instruct-Q4_K_M"
+        }
+      ],
+      "raw": "{\"status\":\"ready\",\"rule\":{\"symbol\":\"SBER\",\"from\":\"2024-02-01\",\"to\":\"2024-03-31\",\"kind\":\"close_above_sma\",\"window\":5,\"on_equal\":\"cash\"}}",
+      "validated_provider": {
+        "status": "ready",
+        "rule": {
+          "symbol": "SBER",
+          "from": "2024-02-01",
+          "to": "2024-03-31",
+          "kind": "close_above_sma",
+          "window": 5,
+          "on_equal": "cash"
+        }
+      },
+      "guard_applied": true,
+      "latency_ms": 12542
+    },
+    {
+      "id": "reversed_operands",
+      "history": [
+        "За февраль и март 2024 держи Сбер, пока SMA(5) выше цены закрытия, иначе деньги."
+      ],
+      "status": "clarify",
+      "missing": [
+        "condition"
+      ],
+      "question": "Как меняется позиция при закрытии выше, ниже и точно на средней?",
+      "mode": "live",
+      "model": "Qwen2.5-1.5B-Instruct-Q4_K_M",
+      "prompt_hash": "658c75493482969a6d9a5cb8d41c3b0444110df8c94b6d8e4a436f532c45a019",
+      "schema_hash": "d6ef2dca97350d80f6a1b84335855603ed259d0e102b7954aa0a11c4a553daab",
+      "run_id": "c29bf832c6ea494a8ffac233a494d8c9",
+      "attempts": 1,
+      "attempts_log": [
+        {
+          "attempt": 1,
+          "raw": "{\"status\":\"ready\",\"rule\":{\"symbol\":\"SBER\",\"from\":\"2024-02-01\",\"to\":\"2024-03-31\",\"kind\":\"close_above_sma\",\"window\":5,\"on_equal\":\"cash\"}}",
+          "reported_model": "Qwen2.5-1.5B-Instruct-Q4_K_M"
+        }
+      ],
+      "raw": "{\"status\":\"ready\",\"rule\":{\"symbol\":\"SBER\",\"from\":\"2024-02-01\",\"to\":\"2024-03-31\",\"kind\":\"close_above_sma\",\"window\":5,\"on_equal\":\"cash\"}}",
+      "validated_provider": {
+        "status": "ready",
+        "rule": {
+          "symbol": "SBER",
+          "from": "2024-02-01",
+          "to": "2024-03-31",
+          "kind": "close_above_sma",
+          "window": 5,
+          "on_equal": "cash"
+        }
+      },
+      "guard_applied": true,
+      "latency_ms": 8758
+    }
+  ]
+}

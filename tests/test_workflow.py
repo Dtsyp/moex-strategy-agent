@@ -38,3 +38,25 @@ class ConfirmationTests(TestCase):
                        {**self.parsed, "rule": {**self.parsed["rule"], "symbol": "ZZ"}}):
             with self.assertRaises(ValueError):
                 workflow.make_proposal([self.text], "template", parsed)
+
+    def test_cli_cannot_reuse_a_card_after_mode_change(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from moex_agent.cli import main
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "card.json"
+            path.write_text(json.dumps({"status": "awaiting_confirmation", **self.card}), encoding="utf-8")
+            args = ["--proposal", str(path), "--confirm", self.card["confirmation_id"]]
+            with patch("moex_agent.cli.simulate", return_value={"verification":{"status":"passed"}}) as run:
+                stdout = StringIO()
+                with redirect_stdout(stdout):
+                    self.assertEqual(main([*args, "--mode", "live"]), 1)
+                self.assertEqual(json.loads(stdout.getvalue())["status"], "error")
+                run.assert_not_called()
+                with redirect_stdout(StringIO()):
+                    self.assertEqual(main(args), 0)
+                    self.assertEqual(main([*args, "--mode", "template"]), 0)
+                self.assertEqual(run.call_count, 2)

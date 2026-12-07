@@ -152,6 +152,16 @@
       "eval/holdout-v2",
       "--run",
       "eval/runs/holdout-v2"
+    ],
+    [
+      "python",
+      "-m",
+      "moex_agent.evaluation",
+      "score",
+      "--corpus",
+      "eval/holdout-v2",
+      "--run",
+      "eval/runs/release-check"
     ]
   ],
   "gate_cache": {
