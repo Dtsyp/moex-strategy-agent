@@ -169,13 +169,13 @@ def summarize(gold, rows, mode, judgments):
             human_seen[label] += 1
             human_hits[label] += int(correct and judgment["passed"])
 
-    measured = mode == "template" or real > 0
+    measured = mode in {"template", "recorded_guard"} or real > 0
     out = {"planned": total, "status_counts": dict(statuses), "schema_accepted": fraction(sum(statuses[s] for s in VALID), total),
            "quality_status": "measured_against_provisional_gold" if measured else "not_measured",
            "human_label_review": "pending", "structural_errors": errors, "without_usable_answer": no_answer}
     if mode == "live":
         out.update({"actually_attempted": fraction(attempted, total), "genuine_responses": fraction(real, total), "retries": retries})
-    else:
+    elif mode == "template":
         # Abstentions use a separate status or an explicit marker from the adapter.
         abstentions = sum(r["disposition"] == "abstain" or bool(r["response"].get("abstained")) for r in rows)
         substantive = sum(r["disposition"] in VALID and not r["response"].get("abstained") for r in rows)
@@ -221,6 +221,22 @@ def load_judgments(path, freeze, gold):
     return judgments
 
 
+def sealed_rows(run_dir, mode, freeze):
+    path = run_dir / f"{mode}.jsonl"
+    seal = read_json(run_dir / f"{mode}.manifest.json")
+    if (seal["mode"] != mode or seal.get("scope_sha256") != freeze.get("scope_sha256")
+            or digest(path) != seal["predictions_sha256"] or seal["gold_sha256"] != freeze["gold_sha256"]
+            or seal["rubric_sha256"] != freeze["rubric_sha256"] or seal["corpus_version"] != freeze["version"]):
+        raise ValueError("Контрольные суммы или версии прогона расходятся")
+    rows = read_lines(path)
+    if len(rows) != seal["rows"] or any(r["gold_sha256"] != freeze["gold_sha256"] or r["parser_sha256"] != seal["parser_sha256"] for r in rows):
+        raise ValueError("Запись относится к иной версии корпуса или парсера")
+    for field, values in seal["versions"].items():
+        if sorted({r["response"][field] for r in rows if r["response"].get(field)}) != values:
+            raise ValueError(f"Расхождение версий {field}")
+    return rows, seal
+
+
 def score(run_dir, modes, corpus=EVAL):
     freeze, gold = frozen_corpus(corpus)
     judgment_path = run_dir / "judgments.jsonl"
@@ -228,18 +244,7 @@ def score(run_dir, modes, corpus=EVAL):
     result = {"corpus_version": freeze["version"], "gold_sha256": freeze["gold_sha256"], "rubric_sha256": freeze["rubric_sha256"],
               "judgments_sha256": digest(judgment_path) if judgment_path.exists() else None, "modes": {}}
     for mode in modes:
-        path = run_dir / f"{mode}.jsonl"
-        seal = read_json(run_dir / f"{mode}.manifest.json")
-        if (seal["mode"] != mode or seal.get("scope_sha256") != freeze.get("scope_sha256")
-                or digest(path) != seal["predictions_sha256"] or seal["gold_sha256"] != freeze["gold_sha256"]
-                or seal["rubric_sha256"] != freeze["rubric_sha256"] or seal["corpus_version"] != freeze["version"]):
-            raise ValueError("Контрольные суммы или версии прогона расходятся")
-        rows = read_lines(path)
-        if len(rows) != seal["rows"] or any(r["gold_sha256"] != freeze["gold_sha256"] or r["parser_sha256"] != seal["parser_sha256"] for r in rows):
-            raise ValueError("Запись относится к иной версии корпуса или парсера")
-        for field, values in seal["versions"].items():
-            if sorted({r["response"][field] for r in rows if r["response"].get(field)}) != values:
-                raise ValueError(f"Расхождение версий {field}")
+        rows, seal = sealed_rows(run_dir, mode, freeze)
         stats = summarize(gold, rows, mode, judgments)
         if mode == "live":
             provider = provider_rows(rows)
@@ -253,6 +258,60 @@ def score(run_dir, modes, corpus=EVAL):
     return result
 
 
+def decision(answer):
+    fields = ("status", "rule", "missing", "question", "reason", "error", "error_type")
+    return {key: answer[key] for key in fields if key in answer}
+
+
+def rescore_guard(run_dir, corpus):
+    from .parser import validate_recorded_provider
+
+    freeze, gold = frozen_corpus(corpus)
+    rows, seal = sealed_rows(run_dir, "live", freeze)
+    if [r["id"] for r in rows] != [g["id"] for g in gold]:
+        raise ValueError("Не совпали ID исходного эксперимента")
+    versions = seal["versions"]
+    if any(len(versions.get(k, [])) != 1 for k in ("model", "prompt_hash", "schema_hash")):
+        raise ValueError("Требуется однозначная версия провайдера, схемы и промпта")
+    if freeze.get("scope_sha256") and digest(ROOT / "configs" / "scope.json") != freeze["scope_sha256"]:
+        raise ValueError("Область корпуса расходится с текущей конфигурацией")
+    parser_path = ROOT / "moex_agent" / "parser.py"
+    guard_hash = digest(parser_path)
+    output = []
+    score_rows = []
+    changed = []
+    for sample, row in zip(gold, rows):
+        prior = row["response"]
+        attempts = prior.get("attempts_log", [])
+        if (row["mode"] != "live" or not authentic(prior) or not isinstance(prior["raw"], str)
+                or len(attempts) != prior["attempts"] or attempts[-1].get("raw") != prior["raw"]
+                or prior.get("model") != versions["model"][0] or attempts[-1].get("reported_model") != versions["model"][0]):
+            raise ValueError(f"{sample['id']}: нет подтверждённого ответа указанной модели")
+        derived = validate_recorded_provider([sample["text"]], prior["raw"])
+        for k in ("prompt_hash", "schema_hash"):
+            if prior.get(k) != versions[k][0] or derived.get(k) != versions[k][0]:
+                raise ValueError(f"{sample['id']}: текущая версия {k} расходится с источником")
+        if derived.get("validated_provider") != prior.get("validated_provider"):
+            raise ValueError(f"{sample['id']}: исходный ответ не воспроизводит записанный результат проверки схемы")
+        before, after = decision(prior), decision(derived)
+        if after != before:
+            changed.append(sample["id"])
+        output.append({"id": sample["id"], "source_run_id": prior["run_id"],
+                       "raw_sha256": hashlib.sha256(prior["raw"].encode()).hexdigest(),
+                       "previous_decision": before, "current_decision": after})
+        score_rows.append({"id": sample["id"], "mode": "recorded_guard", "response": after, "disposition": after["status"]})
+    if digest(parser_path) != guard_hash:
+        raise ValueError("Код проверки изменился во время пересчёта")
+    return {"evaluation_mode": "offline_guard_on_recorded_live_responses", "new_model_calls": 0,
+            "source": {"run_id": seal["id"], "source_mode": "live", "model": versions["model"][0],
+                       "input_count": len(rows), "manifest_sha256": digest(run_dir / "live.manifest.json"),
+                       "predictions_sha256": seal["predictions_sha256"], "parser_sha256": seal["parser_sha256"],
+                       "prompt_hash": versions["prompt_hash"][0], "schema_hash": versions["schema_hash"][0]},
+            "guard_parser_sha256": guard_hash, "gold_sha256": freeze["gold_sha256"], "rubric_sha256": freeze["rubric_sha256"],
+            "corpus_version": freeze["version"], "changed_ids": changed,
+            "metrics": summarize(gold, score_rows, "recorded_guard", {}), "decisions": output}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -263,13 +322,26 @@ def main():
     score_cmd.add_argument("--mode", choices=MODES)
     score_cmd.add_argument("--run", type=Path, default=DEFAULT_RUN)
     score_cmd.add_argument("--output", type=Path)
-    for command in (run_cmd, score_cmd):
+    guard_cmd = sub.add_parser("rescore-guard", help="Проверить текущим кодом сохранённые ответы без вызова модели")
+    guard_cmd.add_argument("--run", type=Path, required=True)
+    target = guard_cmd.add_mutually_exclusive_group()
+    target.add_argument("--output", type=Path)
+    target.add_argument("--check", type=Path, help="Сверить пересчёт с сохранённым результатом")
+    for command in (run_cmd, score_cmd, guard_cmd):
         command.add_argument("--corpus", type=Path, default=EVAL, help="Папка с gold.jsonl и freeze.json")
     args = parser.parse_args()
     if args.command == "run":
         run(args.mode, args.out, args.corpus)
         return
-    result = score(args.run, [args.mode] if args.mode else MODES, args.corpus)
+    if args.command == "rescore-guard":
+        result = rescore_guard(args.run, args.corpus)
+        if args.check:
+            if result != read_json(args.check):
+                raise ValueError("Сохранённая оценка итоговой проверки не совпала с пересчётом")
+            print(f"Подтверждено: {args.check}, новых обращений к модели: 0")
+            return
+    else:
+        result = score(args.run, [args.mode] if args.mode else MODES, args.corpus)
     if args.output:
         write_json(args.output, result)
     else:

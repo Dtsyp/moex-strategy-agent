@@ -18,9 +18,9 @@ REASONS = (*FIELDS, "crossing", "short", "indicator", "multiple_symbols")
 QUESTIONS = {
     "symbol": "Какую бумагу проверяем?",
     "period": "Какой полный период нужно проверить?",
-    "kind": "Имеется в виду простая скользящая средняя (SMA)?",
+    "kind": "Укажите вид средней, например «простая скользящая средняя (SMA)».",
     "window": "За сколько торговых сессий считать среднюю?",
-    "on_equal": "При равенстве тоже выходим в деньги?",
+    "on_equal": "Что делать при равенстве? Например, «при равенстве — в деньги».",
     "condition": "Как меняется позиция при закрытии выше, ниже и точно на средней?",
 }
 RULE_KEYS = {"symbol", "from", "to", "kind", "window", "on_equal"}
@@ -125,8 +125,8 @@ def _template(history, area):
     return _clarify(missing) if missing else _rule(symbol, window, area)
 
 
-SYMBOL_ALIASES = {"SBER": r"\bsber\b|\bсбер(?:банк)?[а-я]*\b",
-                  "GAZP": r"\bgazp\b|\bгазпром[а-я]*\b"}
+SYMBOL_ALIASES = {"SBER": r"\b(?:sber|сбер(?:банк)?(?:а|у|ом|е)?)\b",
+                  "GAZP": r"\b(?:gazp|газпром(?:а|у|ом|е)?)\b"}
 MONTHS = ("январ", "феврал", "март", "апрел", "ма[йяе]", "июн", "июл", "август",
           "сентябр", "октябр", "ноябр", "декабр")
 MONTH = r"\b(?:" + "|".join(MONTHS) + r")\w*\b"
@@ -320,34 +320,6 @@ def _states(text):
     return "on_equal"
 
 
-# Unknown content words can express an extra trading condition. Require confirmation in
-# the form of a revised rule if their meaning is outside the supported vocabulary.
-RULE_WORDS = re.compile(
-    r"(?:а|без|был[аио]?|бы|в|во|весь|вся|все\w*|для|до|его|ее|же|за|и|из|или|к|как|ко|"
-    r"между|на|над|но|ни|о|об|от|перед|по|под|пока|после|при|про|с|со|то|у|чем|что|"
-    r"чтобы|я|мы|мне|моя|мой|мою|эт\w*|если|когда|пусть|где|тогда|иначе|то|да|либо|"
-    r"пожалуйста|значит|именно|включительно|включая|включить|соответственно|"
-    r"провер\w*|проверь\w*|покаж\w*|посчита\w*|рассчита\w*|проверя\w*|проверяю|"
-    r"возьм\w*|взять|бери|бер[уе]\w*|использ\w*|исполн\w*|счита\w*|тестир\w*|протестир\w*|"
-    r"правил\w*|стратеги\w*|текст\w*|описани\w*|хочу|хотим|нуж\w*|следующ\w*|"
-    r"расчет\w*|результат\w*|бэктест\w*|истори\w*|инструмент\w*|тикер\w*|бумаг\w*|"
-    r"феврал\w*|март\w*|месяц\w*|год\w*|г|период\w*|интервал\w*|дат\w*|"
-    r"начал\w*|начин\w*|старт\w*|конец|конц\w*|оконча\w*|время|отрез\w*|"
-    r"сбер\w*|газпром\w*|sber|gazp|sma|tqbr|close|rub|мосбирж\w*|"
-    r"акци\w*|позици\w*|предыдущ\w*|остальн\w*|случа\w*|услови\w*|друг\w*|"
-    r"проч\w*|ины[ехм]|противн\w*|наличн\w*|к[еэ]ш\w*|деньг\w*|денеж\w*|рынк\w*|"
-    r"днем|день|дн\w*|ежеднев\w*|торг\w*|сесси\w*|свеч\w*|бар\w*|"
-    r"средн\w*|прост\w*|скользя\w*|арифметич\w*|усреднен\w*|значени\w*|индикатор\w*|"
-    r"окн\w*|длин\w*|последн\w*|параметр\w*|текущ\w*|два|две|двух\w*|двумя|пят[ьи]\w*|десят[ьи]\w*|"
-    r"цен[еуыа]?|котировк\w*|закры\w*|равн\w*|равенств\w*|совпад\w*|уровн\w*|"
-    r"выше|ниже|больше|меньше|превыш\w*|строго|"
-    r"актив\w*|держ\w*|удерж\w*|влад\w*|лонг\w*|покуп\w*|куп\w*|вход\w*|вхож\w*|"
-    r"переход\w*|перехож\w*|выход\w*|выхо[дж]\w*|выйти|прода\w*|продаж\w*|вне|"
-    r"остаюсь|остава\w*|остав\w*|сохран\w*|нахож\w*|откр\w*|обратн\w*|перев\w*|"
-    r"фиксир\w*|стои\w*|ликвидир\w*|использ\w*)"
-)
-
-
 # Only a complete, isolated statement of the supported execution convention is removable.
 # All other explicit fill/cost/quantity/time overrides require a separate product contract.
 STANDARD_EXECUTION = re.compile(
@@ -362,12 +334,89 @@ OUT_OF_SCOPE_EXECUTION = re.compile(
     r"прошл\w*\s+(?:дн\w*|цен\w*|сесси\w*|закрыти\w*|открыти\w*)|\b(?:previous|yesterday|prior|shifted)\b|"
     r"(?:покуп\w*|куп\w*|прода\w*|вход\w*|выйти|выход\w*|торгу\w*|сделк\w*)\s+"
     r"(?:(?:акци\w*|бумаг\w*)\s+)?(?:по|на)\s+(?:цене\s+)?(?:закрыти\w*|открыти\w*|close|open)\b|"
-    r"цен\w*\s+открыти|\bopen\b|открыти\w*\s+(?:дня|сессии)|следующ\w*\s+(?:закрыти|сесси|дн)"
+    r"\bоткрыти\w*|\bopen\b|цен\w*\s+открыти|следующ\w*\s+(?:закрыти|сесси|дн)"
 )
+
+
+# A ready rule must consume the entire instruction. The earlier field checks diagnose
+# missing details; this grammar gates execution and fails closed on extra assertions.
+_DATE = r"(?:\d{4}-\d\d?-\d\d?|\d\d?[./-]\d\d?[./-]\d{4}|\d\d?\s+(?:февраля|марта)(?:\s+20\d\d)?)"
+_MONTHS = r"(?:феврал[ьяе]|марта?|марте)"
+_FULL_PERIOD = re.compile(
+    r"(?<!\w)(?:(?:период|даты|интервал)\s*[:—]?\s*)?"
+    r"(?:(?:за|на|в|с|от|между)\s+)?(?:"
+    + _DATE + r"\s*(?:по|до|и|[-—–])\s*" + _DATE
+    + r"|(?:до|по)\s+" + _DATE + r"\s*,?\s*(?:начиная\s+)?(?:с|от)\s+" + _DATE
+    + r"|" + _MONTHS + r"(?:\s+20\d\d)?\s*(?:и|по|до|[—–-])\s*" + _MONTHS
+    + r"\s+20\d\d)(?:\s+(?:года|год|г))?(?:\s+включительно)?(?!\w)")
+_EXACT_N = r"(?:\d{1,3}|два|две|двух|двумя|пять|пяти|пятью|десять|десяти|десятью)"
+_SESSIONS = r"(?:торгов(?:ых|ые|ую|ым|ыми)\s+)?(?:сесс(?:ий|ии|ию|иям)|дн(?:ей|я|ям|и)|день|закрыти[йя])"
+_WINDOW_PART = r"(?:\s*(?:[-(:=]\s*)?" + _EXACT_N + r"\s*\)?|\s+(?:за|по|на|из)\s+" + _EXACT_N + r"\s+" + _SESSIONS + r")"
+_WINDOW_REPLY = re.compile(r"\s*(?:(?:окно|период)(?:\s+(?:средней|sma))?\s*[:=—-]?\s*|за\s+)?"
+                           + _EXACT_N + r"(?:\s+" + _SESSIONS + r")?\s*[!.]?\s*")
+_AVERAGE_FORM = (r"(?:sma" + _WINDOW_PART + r"?|"
+                 r"(?:прост(?:ая|ую|ой|ою)\s+)?(?:скользящ(?:ая|ую|ей|ею)\s+)?"
+                 r"средн(?:яя|юю|ей|ею)" + _WINDOW_PART + r"?)")
+_AVERAGE = (r"(?:(?:двух|пяти|десяти|\d{1,3}[- ]?)дневн(?:ая|ую|ой|ою)\s+)?" + _AVERAGE_FORM)
+_CLOSE = r"(?:(?:дневн(?:ое|ого|ой)|текущ(?:ее|его|ей))\s+)?(?:цен[аыеу]\s+)?(?:закрыти[еяию]|close)"
+_TICKER = "(?:" + "|".join(SYMBOL_ALIASES.values()) + ")"
+_ACTION_CASH = (r"(?:выхожу|выходить|выйти|продаю|продай|продать|продавай|продаем|продавать)"
+                r"(?:\s+(?:в\s+деньги|акци[июи]|бумагу|в\s+к[еэ]ш))?|"
+                r"(?:(?:держу|держать|оставляю|остаюсь|оставайся|перехожу|перейти)\s+)?"
+                r"(?:в\s+)?(?:деньг(?:и|ах|ами)|к[еэ]ш[еа]?|наличных|денежных\s+средствах|"
+                r"вне\s+(?:рынка|позиции)|без\s+(?:позиции|акций))|"
+                r"(?:закрываю|закрыть|закрой)\s+позицию")
+_ACTION_STOCK = (r"(?:держу|держи|держать|держим|удерживаю|удерживать|покупаю|покупать|покупай|"
+                 r"купи|купить|беру|владею)(?:\s+(?:бумаг(?:у|и|ой)|акци(?:и|ю|ей|ями)))?|"
+                 r"(?:открываю|открыть|открой)\s+позицию|(?:остаюсь\s+)?в\s+(?:позиции|акциях|бумаге|лонге)|акции")
+_CONTRAST = (r"(?:во?\s+)?(?:всех\s+)?(?:остальных|прочих|других|иных)\s+случаях|"
+             r"в\s+противном\s+случае|в\s+остальное\s+время|иначе")
+_REL = (r"(?:ниже|меньше|выше|больше)\s*(?:или|либо|/)\s*равн(?:о|а|ы|а\s+ей)|"
+        r"(?:не\s+)?(?:выше|ниже|больше|меньше|превышает)|[<>]=?|==|[≤≥]")
+_EQ = r"(?:(?:при\s+)?равенстве|равн[оаы]|на\s+уровне)"
+# Replace only whole recognized phrases. Letters, digits and other unparsed source
+# characters survive as unrecognized text and cannot be consumed by the final grammar.
+_LEXER_PARTS = [
+    ("I", _AVERAGE), ("R", r"(?:строго\s+)?" + "(?:" + _REL + ")"), ("E", _EQ), ("F", _CONTRAST),
+    ("C", _ACTION_CASH), ("S", _ACTION_STOCK), ("B", _CLOSE),
+    ("P", r"по"), ("K", r"если|когда|пока|при"), ("A", r"а|и|то|тогда"),
+]
+_LEXER = re.compile("|".join("(?P<" + tag + ">(?<![а-яa-z0-9_])(?:" + pat
+                              + ")(?![а-яa-z0-9_]))" if tag not in ("R",) else
+                              "(?P<R>(?:" + pat + "))" for tag, pat in _LEXER_PARTS))
+_COMPARISON = r"(?:BRI|IRB|RIPB|BR|IR|RI|RB|R|E)"
+_PREDICATE = r"(?:F|K?" + _COMPARISON + r"(?:A" + _COMPARISON + r")?)"
+_PAIR = r"(?:[SC]K?" + _PREDICATE + r"|" + _PREDICATE + r"A?[SC])"
+_FULL_RULE = re.compile(r"A?" + _PAIR + r"(?:A?" + _PAIR + r"){1,4}")
+_HEADER = re.compile(r"^\s*(?:(?:пожалуйста[, ]+)?(?:проверь|проверить|протестируй|посчитай)"
+                     r"(?:\s+(?:правило|стратегию|бэктест))?\s*[:;,]?\s*)", re.I)
+
+
+def _fully_recognized(history):
+    pieces = []
+    for i, turn in enumerate(history):
+        text = turn.casefold().replace("ё", "е")
+        if i and (_WINDOW_REPLY.fullmatch(text) or re.fullmatch(
+                r"\s*(?:простая скользящая средняя(?:\s*\(sma\))?|sma)[.!]?\s*", text)):
+            continue
+        text = STANDARD_EXECUTION.sub(" ", text)
+        text = _HEADER.sub(" ", text)
+        text = _FULL_PERIOD.sub(" ", text)
+        # A verified ticker is allowed as the subject, in a position clause, or in a heading.
+        text = re.sub(r"(?:(?<!\w)(?:для|по)\s+)?(?:акци(?:я|ю|и|й|ям|ях|ей|ями)\s+)?"
+                      + _TICKER, " ", text)
+        text = _LEXER.sub(lambda match: match.lastgroup, text)
+        pieces.append(text)
+    # Capitalization of the original text has already been folded. The uppercase markers
+    # now come only from the lexer. Ellipses, foreign symbols and unparsed words fail.
+    skeleton = re.sub(r"[\s,.;:!?—–-]+", "", " ".join(pieces))
+    return bool(_FULL_RULE.fullmatch(skeleton))
 
 
 def _guard_ready(history, proposal, area):
     """Check evidence for executable proposals. Only a complete positive decision can reach confirmation."""
+    if proposal["status"] == "clarify" and set(proposal["missing"]) & {"on_equal", "kind"}:
+        return _clarify(proposal["missing"])
     if proposal["status"] != "ready":
         return proposal
     rule = proposal["rule"]
@@ -415,20 +464,45 @@ def _guard_ready(history, proposal, area):
     if re.search(r"\b(?:не|никогда|нет|кроме|противоположн\w*|исключ\w*|только\s+если|"
                  r"дополнительн\w*|одновременно|при\s+условии)\b", plain):
         missing.append("condition")
-    elif any(not RULE_WORDS.fullmatch(word) for word in re.findall(r"[а-яa-z]+", plain)):
-        missing.append("condition")
     elif not re.search(r"закрыти|закрыва(?:ется|лась)|закрыл(?:ась|ся)|close", clean):
         missing.append("condition")
     else:
         state = _states(clean)
         if state != "ok":
             missing.append(state)
+    if not missing and not _fully_recognized(history):
+        missing.append("condition")
     return _clarify(missing) if missing else proposal
 
 
 def _prompt(area):
     base = (ROOT / "prompts/parse.txt").read_text(encoding="utf8")
     return base + "\nCurrent scope (authoritative): " + json.dumps(area, ensure_ascii=False, sort_keys=True)
+
+
+def _valid_history(history):
+    return (isinstance(history, list) and 1 <= len(history) <= 12
+            and all(type(turn) is str and turn.strip() for turn in history)
+            and sum(map(len, history)) <= 16000)
+
+
+def _apply_provider(history, raw, area):
+    if not _valid_history(history):
+        raise ValueError("История запроса отсутствует или имеет неверный формат")
+    provider = validate(json.loads(raw), area)
+    result = _guard_ready(history, provider, area)
+    return {**result, "validated_provider": provider, "guard_applied": result != provider}
+
+
+def validate_recorded_provider(history, raw):
+    """Apply the same schema and workflow guard to a recorded model completion, without I/O to a model."""
+    area = scope()
+    hashes = {"prompt_hash": hashlib.sha256(_prompt(area).encode()).hexdigest(),
+              "schema_hash": digest(schema(area))}
+    try:
+        return {**_apply_provider(history, raw, area), **hashes}
+    except (ValueError, TypeError, KeyError) as exc:
+        return {"status": "error", "error": str(exc), "error_type": "provider_or_schema", **hashes}
 
 
 def record_path(history, model, prompt_hash, schema_hash):
@@ -468,9 +542,7 @@ def parse(history, mode="template"):
     def finish(result):
         return {**result, **meta, "latency_ms": round((time.monotonic() - started) * 1000)}
 
-    if (not isinstance(history, list) or not history or len(history) > 12
-            or any(type(x) is not str or not x.strip() for x in history)
-            or sum(map(len, history)) > 16000):
+    if not _valid_history(history):
         return finish({"status": "error", "error": "Ожидается от 1 до 12 непустых реплик до 16 000 символов суммарно"})
     if mode == "template":
         result = _template(history, area)
@@ -485,10 +557,7 @@ def parse(history, mode="template"):
                     or saved["prompt_hash"] != meta["prompt_hash"] or saved["schema_hash"] != meta["schema_hash"]):
                 raise ValueError("Запись не соответствует тексту или версии")
             meta["raw"] = saved["raw"]
-            provider = validate(json.loads(meta["raw"]), area)
-            result = _guard_ready(history, provider, area)
-            meta["validated_provider"] = provider
-            meta["guard_applied"] = result != provider
+            result = _apply_provider(history, meta["raw"], area)
             meta["source_run_id"] = saved["run_id"]
             return finish(result)
         except (OSError, KeyError, TypeError, ValueError):
@@ -506,10 +575,7 @@ def parse(history, mode="template"):
             raw, reported = _remote(history, model, prompt, grammar)
             meta["raw"] = entry["raw"] = raw
             entry["reported_model"] = reported
-            provider = validate(json.loads(raw), area)
-            result = _guard_ready(history, provider, area)
-            meta["validated_provider"] = provider
-            meta["guard_applied"] = result != provider
+            result = _apply_provider(history, raw, area)
             return finish(result)
         except error.HTTPError as exc:
             entry["error"] = f"HTTP {exc.code}"

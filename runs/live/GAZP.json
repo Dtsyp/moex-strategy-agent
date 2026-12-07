@@ -21,9 +21,9 @@
     "За февраль и март 2024 держи Газпром, пока закрытие выше простой скользящей средней, иначе деньги.",
     "Окно средней — 2 торговых сессии."
   ],
-  "parse_sha256": "6178fca7ff0b477b1bfbe8652922e8012c5ab68ed9a8dd46e25f94c8500f41a3",
+  "parse_sha256": "fc47a1a8ac091f6f612697b3a585183a921b4dd2344f91b385b489fdb77ee87c",
   "parse_trace": {
-    "run_id": "39e29f2c0a4e45b497bb6254ea976c43",
+    "run_id": "b2a66535d0c24663916c957e26804a1e",
     "model": "Qwen2.5-1.5B-Instruct-Q4_K_M",
     "mode": "live",
     "prompt_hash": "658c75493482969a6d9a5cb8d41c3b0444110df8c94b6d8e4a436f532c45a019",
@@ -42,10 +42,10 @@
     },
     "guard_applied": false,
     "attempts": 1,
-    "latency_ms": 7730
+    "latency_ms": 8341
   },
-  "confirmation_id": "cdde37d331673307632b5a01abcf882b9bf346960a2a6186ea839ffe120bc688",
-  "run_id": "e555cbedabb64359b173033f72980bd7",
+  "confirmation_id": "9fcd0f02fcbb9202cdc18146f31ce908299a22c571997f24d518d931a663ce4e",
+  "run_id": "59305d7424ac492e905993eb7fe340f3",
   "engines": {
     "primary": "cash-qty-v1",
     "reference": "holding-intervals-v1"

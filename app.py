@@ -32,6 +32,8 @@ def reset():
     clear_decision()
     state.history = []
     state.reply = ""
+    for key in ("editor_symbol", "editor_window"):
+        state.pop(key, None)
 
 
 def choose():
@@ -39,14 +41,14 @@ def choose():
     state.source = EXAMPLES[state.example][0]
 
 
-def interpret(history):
+def interpret(history, revision=None):
     clear_decision()
     state.history = list(history)
     try:
         parsed = parse(history, state.mode)
         state.parsed = parsed
         if parsed["status"] == "ready":
-            state.proposal = make_proposal(history, state.mode, parsed)
+            state.proposal = make_proposal(history, state.mode, parsed, revision=revision)
     except (ValueError, OSError, RuntimeError, KeyError) as exc:
         state.error = str(exc)
 
@@ -56,6 +58,23 @@ def submit_reply():
     if value.strip():
         interpret([*state.history, value])
     state.reply = ""
+
+
+def canonical_rule(symbol, window):
+    return f"За февраль и март 2024 держи {symbol}, пока закрытие выше SMA({window}), иначе деньги."
+
+
+def use_explicit_rule():
+    symbol, window = state.editor_symbol, state.editor_window
+    if symbol not in scope["symbols"] or window not in scope["windows"]:
+        return
+    revision = {"from_mode": state.mode, "from_history": list(state.history),
+                "from_question": state.parsed["question"], "user_selected": {"symbol": symbol, "window": window}}
+    reset()
+    state.source = canonical_rule(symbol, window)
+    state.mode = "template"
+    state.example = symbol
+    interpret([state.source], revision=revision)
 
 
 def readable(day):
@@ -148,6 +167,18 @@ if parsed := state.get("parsed"):
             st.caption("Ответ из записи: " + EXAMPLES[state.example][len(state.history)])
         st.text_input("Ваш ответ", key="reply")
         st.button("Отправить уточнение", on_click=submit_reply)
+        with st.expander("Задать правило явно"):
+            st.write("Здесь можно заменить исходный запрос поддерживаемым правилом. Выберите бумагу и окно SMA самостоятельно.")
+            col_a, col_b = st.columns(2)
+            symbol = col_a.selectbox("Бумага нового правила", scope["symbols"], index=None,
+                                     placeholder="Выберите бумагу", key="editor_symbol")
+            window = col_b.selectbox("Окно нового правила, сессий", scope["windows"], index=None,
+                                     placeholder="Выберите окно", key="editor_window")
+            if symbol and window:
+                st.write(canonical_rule(symbol, window))
+                st.caption("Исполнение на следующем открытии. " + COSTS)
+            st.button("Использовать это правило в шаблонном режиме", on_click=use_explicit_rule,
+                      disabled=not (symbol and window))
     elif status in ("unsupported", "error", "abstain"):
         reasons = {
             "symbol": "Эта бумага отсутствует в проверенном срезе.",
@@ -167,6 +198,8 @@ if parsed := state.get("parsed"):
     elif proposal := state.get("proposal"):
         rule = proposal["rule"]
         st.subheader("Подтвердите правило")
+        if "user_revision" in proposal:
+            st.caption("Вы задали новое правило в форме уточнения. Показан разбор по шаблону.")
         st.write(f"Держать {rule['symbol']}, пока закрытие строго выше простой средней за {rule['window']} сессий. "
                  "При равенстве или ниже — деньги. Сделка на следующем открытии.")
         st.caption(f"{rule['from']} — {rule['to']} · {COSTS}")

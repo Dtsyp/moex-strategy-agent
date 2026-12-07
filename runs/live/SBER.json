@@ -21,9 +21,9 @@
     "За февраль и март 2024 держи Сбер, пока закрытие выше простой скользящей средней, иначе деньги.",
     "Окно средней — 5 торговых сессий."
   ],
-  "parse_sha256": "571f9881866bc57422a78f84938c82271675bae1906a40fb6806ca5d7b29ccd4",
+  "parse_sha256": "cd2617183c50e95a33bf6ed0fe24213d3cd04972491314c40e1c2f1b900eee16",
   "parse_trace": {
-    "run_id": "61f5d910509845dfb4e404636935fecb",
+    "run_id": "8a52244c00384d828994697b40e656ed",
     "model": "Qwen2.5-1.5B-Instruct-Q4_K_M",
     "mode": "live",
     "prompt_hash": "658c75493482969a6d9a5cb8d41c3b0444110df8c94b6d8e4a436f532c45a019",
@@ -42,10 +42,10 @@
     },
     "guard_applied": false,
     "attempts": 1,
-    "latency_ms": 7841
+    "latency_ms": 8544
   },
-  "confirmation_id": "93bf8de6e73b3deeaee0909f8400a583844f45102471fc2fed534930619f3c91",
-  "run_id": "99c7ffbc3ada4ec08af7bcb0a656dd03",
+  "confirmation_id": "4c33fe64b3c8eeaa678281091d475ab5157831ebcbdb7e86541ed4bfc73ddc07",
+  "run_id": "7559f5f69e9d4fd98fbeda2c27d28f85",
   "engines": {
     "primary": "cash-qty-v1",
     "reference": "holding-intervals-v1"

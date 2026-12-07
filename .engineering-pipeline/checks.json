@@ -162,6 +162,18 @@
       "eval/holdout-v2",
       "--run",
       "eval/runs/release-check"
+    ],
+    [
+      "python",
+      "-m",
+      "moex_agent.evaluation",
+      "rescore-guard",
+      "--corpus",
+      "eval/holdout-v2",
+      "--run",
+      "eval/runs/release-check",
+      "--check",
+      "eval/runs/release-check/final-guard.json"
     ]
   ],
   "gate_cache": {

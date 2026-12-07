@@ -86,7 +86,11 @@ def test_path(page, symbol, mode, screenshot=None):
     expect(confirm).to_be_visible()
     expect(page.get_by_text(re.compile(f"Держать {symbol}, пока закрытие"))).to_be_visible()
     no_result(page)
-    confirm.click()
+    return confirm_and_check(page, symbol, mode, [source, reply], screenshot=screenshot)
+
+
+def confirm_and_check(page, symbol, mode, history, *, screenshot=None, revision=None):
+    page.get_by_role("button", name="Подтвердить и рассчитать").click()
     result = page.get_by_role("heading", name="Результат бэктеста")
     expect(result).to_be_visible()
     expect(page.get_by_text(re.compile(f"{symbol} · Независимая сверка пройдена"))).to_be_visible()
@@ -115,7 +119,8 @@ def test_path(page, symbol, mode, screenshot=None):
     download = event.value
     report = json.loads(Path(download.path()).read_text("utf-8"))
     assert report["rule"]["symbol"] == symbol and report["parse_mode"] == mode
-    assert report["history"] == [source, reply] and report["verification"]["status"] == "passed"
+    assert report["history"] == history and report["verification"]["status"] == "passed"
+    assert report.get("user_revision") == revision
     assert report["data_mode"] == "market"
     assert report["data_sha256"] in page.get_by_test_id("stExpander").inner_text()
     assert len(report["strategy"]["equity"]) == len(report["buy_hold"]["equity"]) > 2
@@ -123,6 +128,43 @@ def test_path(page, symbol, mode, screenshot=None):
             "slice_sha256": report["data_sha256"], "equity_points": len(report["strategy"]["equity"]),
             "strategy_fills": len(report["strategy"]["fills"]),
             "hold_fills": len(report["buy_hold"]["fills"]), "verification": "passed"}
+
+
+def explicit_rule_after_clarification(page):
+    # Start from an SBER question and deliberately pick a different stock.
+    select(page, "Пример для бумаги", "SBER")
+    original = json.loads((ROOT / "examples/demo-sber.json").read_text("utf-8"))["history"][0]
+    expect(page.get_by_role("textbox", name="Торговое правило")).to_have_value(original)
+    expect(page.get_by_role("alert")).to_have_count(0)
+    page.get_by_role("button", name="Разобрать правило").click()
+    expect(page.get_by_role("textbox", name="Ваш ответ")).to_be_visible()
+    question = page.get_by_role("alert").inner_text().strip()
+    assert question
+    page.get_by_text("Задать правило явно", exact=True).click()
+    editor = page.get_by_test_id("stExpander")
+    expect(editor.get_by_text("Выберите бумагу", exact=True)).to_be_visible()
+    expect(editor.get_by_text("Выберите окно", exact=True)).to_be_visible()
+    replace = page.get_by_role("button", name="Использовать это правило в шаблонном режиме")
+    expect(replace).to_be_disabled()
+    select(page, "Бумага нового правила", "GAZP")
+    expect(replace).to_be_disabled()
+    select(page, "Окно нового правила", "10")
+    expect(replace).to_be_enabled()
+    displayed = editor.get_by_text(re.compile(r"держи GAZP, пока закрытие выше SMA\(10\)"))
+    expect(displayed).to_be_visible()
+    canonical = displayed.inner_text()
+    no_result(page)
+    replace.click()
+    expect(page.get_by_role("combobox", name=re.compile("Режим разбора"))).to_have_accessible_name(re.compile("Шаблон"))
+    expect(page.get_by_role("textbox", name="Торговое правило")).to_have_value(canonical)
+    expect(page.get_by_text("Вы задали новое правило в форме уточнения.", exact=False)).to_be_visible()
+    expect(page.get_by_text("Держать GAZP, пока закрытие строго выше простой средней за 10 сессий.", exact=False)).to_be_visible()
+    no_result(page)
+    expected_revision = {"from_mode": "replay", "from_history": [original],
+                         "from_question": question, "user_selected": {"symbol": "GAZP", "window": 10}}
+    result = confirm_and_check(page, "GAZP", "template", [canonical], revision=expected_revision)
+    assert result["window"] == 10
+    return {**result, "origin": "explicit_revision_after_replay_clarification"}
 
 
 def run(page, url, screenshot):
@@ -150,9 +192,11 @@ def run(page, url, screenshot):
     expect(page.get_by_role("alert")).to_contain_text("нет подходящей записи")
     expect(page.get_by_role("button", name="Подтвердить и рассчитать")).to_have_count(0)
     no_result(page)
+    evidence.append(explicit_rule_after_clarification(page))
     return {"status": "passed", "cases": evidence,
             "checks": ["two_turns", "confirmation_required", "nonflat_rendered_price_and_drawdown", "ledger_and_json",
-                       "ticker_change_reset", "mode_change_reset", "text_change_reset", "missing_replay"]}
+                       "ticker_change_reset", "mode_change_reset", "text_change_reset", "missing_replay",
+                       "explicit_revision_no_defaults", "separate_confirmation_and_revision_trace"]}
 
 
 def main():

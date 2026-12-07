@@ -181,3 +181,53 @@ class ExecutionAndOperandsTests(unittest.TestCase):
                      "Если SMA(5) не ниже цены закрытия — в деньгах, если SMA(5) ниже цены закрытия — в позиции."]:
             with self.subTest(rule=rule):
                 self.assertEqual(self.guard(prefix + rule)["status"], "ready")
+
+class CompleteInstructionTests(unittest.TestCase):
+    def apply(self, history, symbol="GAZP"):
+        raw = json.dumps(parser._rule(symbol, 5, parser.scope()))
+        return parser.validate_recorded_provider(history, raw)
+
+    def test_exact_aliases_and_unknown_names(self):
+        common = "За февраль и март 2024 держи {}, пока закрытие выше SMA(5), иначе деньги."
+        for name in ["Газпромнефть", "Газпромбанк", "Газпром нефть", "СберПреф", "SBERP", "GAZPP"]:
+            symbol = "SBER" if "сбер" in name.casefold() or "SBER" in name else "GAZP"
+            with self.subTest(name=name):
+                self.assertNotEqual(self.apply([common.format(name)], symbol)["status"], "ready")
+        for name, symbol in [("акции Газпрома", "GAZP"), ("акции Сбербанка", "SBER"), ("Сбер", "SBER")]:
+            self.assertEqual(self.apply([common.format(name)], symbol)["status"], "ready")
+        for name, symbol in [("по акциям Газпрома", "GAZP"), ("по Сбербанку", "SBER")]:
+            text = f"Февраль и март 2024, {name}. Закрытие выше SMA(5) — в позиции, иначе деньги."
+            self.assertEqual(self.apply([text], symbol)["status"], "ready")
+
+    def test_unknown_observations_execution_and_supplementary_statements(self):
+        base = "Февраль и март 2024, GAZP. "
+        for phrase in [
+            "Открытие выше SMA(5) по закрытиям — в позиции, иначе деньги.",
+            "Закрытие выше SMA(5) по открытиям — в позиции, иначе деньги.",
+            "Закрытие выше SMA(5) — в позиции, иначе деньги. Торговля на закрытии.",
+            "Закрытие выше SMA(5) — в позиции, иначе деньги. График стратегии по дням.",
+            "Закрытие выше SMA(5) — в позиции, иначе деньги. Торговые дни только через сессию.",
+            "Цена закрытия выше SMA(5) — в позиции, иначе деньги. Начало интервала при закрытии.",
+            "Закрытие отчёта выше SMA(5) — в позиции, иначе деньги.",
+            "Закрытие выше SMA(5) от оборота — в позиции, иначе деньги.",
+        ]:
+            with self.subTest(phrase=phrase):
+                self.assertNotEqual(self.apply([base + phrase])["status"], "ready")
+        self.assertEqual(self.apply([base + "Пока закрытие выше SMA(5), открываю позицию, иначе деньги."])["status"], "ready")
+
+    def test_raw_interface_reuses_live_path_and_exposes_invalid_rows(self):
+        live = self.apply(HISTORY, "SBER")
+        self.assertEqual(live["validated_provider"]["status"], "ready")
+        self.assertEqual(live["status"], "ready")
+        self.assertFalse(live["guard_applied"])
+        self.assertEqual(len(live["prompt_hash"]), 64)
+        for history, raw in [([], "{}"), (HISTORY, "oops"), (HISTORY, '{"status":"ready"}')]:
+            self.assertEqual(parser.validate_recorded_provider(history, raw)["status"], "error")
+
+    def test_equal_clarification_explains_reply_format(self):
+        old = {"status": "clarify", "missing": ["on_equal"], "question": "В деньги?"}
+        outcome = parser.validate_recorded_provider(HISTORY[:1], json.dumps(old))
+        self.assertIn("Например", outcome["question"])
+        text = "Февраль и март 2024, GAZP: если закрытие выше SMA(5), держу, если ниже, продаю."
+        self.assertNotEqual(self.apply([text, "Да."])["status"], "ready")
+        self.assertEqual(self.apply([text, "При равенстве — в деньги."])["status"], "ready")

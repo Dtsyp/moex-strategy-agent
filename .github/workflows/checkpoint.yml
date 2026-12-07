@@ -17,4 +17,5 @@ jobs:
       - run: python -m moex_agent.evaluation score --run eval/runs/cp2
       - run: python -m moex_agent.evaluation score --corpus eval/holdout-v2 --run eval/runs/holdout-v2
       - run: python -m moex_agent.evaluation score --corpus eval/holdout-v2 --run eval/runs/release-check
+      - run: python -m moex_agent.evaluation rescore-guard --corpus eval/holdout-v2 --run eval/runs/release-check --check eval/runs/release-check/final-guard.json
       - run: python -m moex_agent.offline_demo --runs runs/demo --output /tmp/demo.html

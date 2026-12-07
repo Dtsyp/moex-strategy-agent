@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from moex_agent import evaluation as ev
 
@@ -97,6 +98,32 @@ class EvaluationTest(unittest.TestCase):
             (corpus / "rubric.md").write_text("incompatible", encoding="utf-8")
             with self.assertRaises(ValueError):
                 ev.frozen_corpus(corpus)
+
+    def test_recorded_guard_is_reproducible_and_runs_without_network(self):
+        saved = ev.EVAL / "runs" / "release-check"
+        corpus = ev.EVAL / "holdout-v2"
+        with patch("socket.socket.connect", side_effect=AssertionError("Unexpected network connection")):
+            one = ev.rescore_guard(saved, corpus)
+            two = ev.rescore_guard(saved, corpus)
+        self.assertEqual(one, two)
+        self.assertEqual(one["new_model_calls"], 0)
+        self.assertEqual(len(one["decisions"]), 12)
+        self.assertEqual(one["source"]["predictions_sha256"], ev.digest(saved / "live.jsonl"))
+        self.assertNotIn("actually_attempted", one["metrics"])
+
+    def test_recorded_guard_rejects_a_mismatched_originating_model(self):
+        saved = ev.EVAL / "runs" / "release-check"
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            rows = ev.read_lines(saved / "live.jsonl")
+            rows[0]["response"]["attempts_log"][-1]["reported_model"] = "other-model"
+            prediction = out / "live.jsonl"
+            prediction.write_text("".join(ev.canonical(r) + "\n" for r in rows), encoding="utf-8")
+            seal = ev.read_json(saved / "live.manifest.json")
+            seal["predictions_sha256"] = ev.digest(prediction)
+            ev.write_json(out / "live.manifest.json", seal)
+            with self.assertRaisesRegex(ValueError, "ответа указанной модели"):
+                ev.rescore_guard(out, ev.EVAL / "holdout-v2")
 
     def test_score_rejects_modified_bytes(self):
         with TemporaryDirectory() as tmp:

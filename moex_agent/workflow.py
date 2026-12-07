@@ -26,7 +26,7 @@ def digest(value):
     return sha256(encoded).hexdigest()
 
 
-def make_proposal(history, mode, parsed, settings=Settings()):
+def make_proposal(history, mode, parsed, settings=Settings(), *, revision=None):
     if parsed.get("status") != "ready":
         raise ValueError("Для расчёта требуется полное правило.")
     rule = deepcopy(parsed["rule"])
@@ -45,6 +45,8 @@ def make_proposal(history, mode, parsed, settings=Settings()):
                        "run_id", "source_run_id", "model", "mode", "prompt_hash", "schema_hash",
                        "raw", "validated_provider", "guard_applied", "attempts", "latency_ms"
                    ) if k in parsed})
+    if revision is not None:
+        content["user_revision"] = deepcopy(revision)
     return {**content, "confirmation_id": digest(content)}
 
 
