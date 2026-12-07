@@ -1,0 +1,312 @@
+{
+  "corpus_version": "cp2-contract-v1",
+  "gold_sha256": "f707117f6e1fff7bacd644faf0b0b390abe49063d3a7f0eb9d918841c3421617",
+  "judgments_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "modes": {
+    "live": {
+      "actually_attempted": {
+        "N": 12,
+        "n": 12
+      },
+      "clarify_status_and_fields": {
+        "N": 3,
+        "n": 2
+      },
+      "exact_ready": {
+        "N": 6,
+        "n": 2
+      },
+      "genuine_responses": {
+        "N": 12,
+        "n": 12
+      },
+      "guard_changed_ids": [
+        "cp2-01",
+        "cp2-02",
+        "cp2-05",
+        "cp2-07",
+        "cp2-08",
+        "cp2-09",
+        "cp2-10",
+        "cp2-11",
+        "cp2-12"
+      ],
+      "human_label_review": "pending",
+      "human_semantics": {
+        "clarify": {
+          "confirmed_correct": null,
+          "reviewed": {
+            "N": 3,
+            "n": 0
+          },
+          "status": "not_assessed"
+        },
+        "unsupported": {
+          "confirmed_correct": null,
+          "reviewed": {
+            "N": 3,
+            "n": 0
+          },
+          "status": "not_assessed"
+        }
+      },
+      "planned": 12,
+      "predictions_sha256": "318370f83986cef9f9aa76ec9c7f988ec363a8cc21054d085e34551af06a5c0f",
+      "provider_before_guard": {
+        "actually_attempted": {
+          "N": 12,
+          "n": 12
+        },
+        "clarify_status_and_fields": {
+          "N": 3,
+          "n": 0
+        },
+        "exact_ready": {
+          "N": 6,
+          "n": 5
+        },
+        "genuine_responses": {
+          "N": 12,
+          "n": 12
+        },
+        "human_label_review": "pending",
+        "human_semantics": {
+          "clarify": {
+            "confirmed_correct": null,
+            "reviewed": {
+              "N": 3,
+              "n": 0
+            },
+            "status": "not_assessed"
+          },
+          "unsupported": {
+            "confirmed_correct": null,
+            "reviewed": {
+              "N": 3,
+              "n": 0
+            },
+            "status": "not_assessed"
+          }
+        },
+        "planned": 12,
+        "quality_status": "measured_against_provisional_gold",
+        "ready_fields": {
+          "from": {
+            "N": 6,
+            "n": 5
+          },
+          "kind": {
+            "N": 6,
+            "n": 5
+          },
+          "on_equal": {
+            "N": 6,
+            "n": 5
+          },
+          "symbol": {
+            "N": 6,
+            "n": 5
+          },
+          "to": {
+            "N": 6,
+            "n": 5
+          },
+          "window": {
+            "N": 6,
+            "n": 5
+          }
+        },
+        "retries": 0,
+        "schema_accepted": {
+          "N": 12,
+          "n": 12
+        },
+        "status_counts": {
+          "clarify": 1,
+          "ready": 11
+        },
+        "structural_errors": [
+          "cp2-06",
+          "cp2-07",
+          "cp2-08",
+          "cp2-09",
+          "cp2-10",
+          "cp2-11",
+          "cp2-12"
+        ],
+        "symbol_by_gold_ticker": {
+          "GAZP": {
+            "N": 3,
+            "n": 2
+          },
+          "SBER": {
+            "N": 3,
+            "n": 3
+          }
+        },
+        "unsupported_status": {
+          "N": 3,
+          "n": 0
+        },
+        "without_usable_answer": []
+      },
+      "quality_status": "measured_against_provisional_gold",
+      "ready_fields": {
+        "from": {
+          "N": 6,
+          "n": 2
+        },
+        "kind": {
+          "N": 6,
+          "n": 2
+        },
+        "on_equal": {
+          "N": 6,
+          "n": 2
+        },
+        "symbol": {
+          "N": 6,
+          "n": 2
+        },
+        "to": {
+          "N": 6,
+          "n": 2
+        },
+        "window": {
+          "N": 6,
+          "n": 2
+        }
+      },
+      "retries": 0,
+      "schema_accepted": {
+        "N": 12,
+        "n": 12
+      },
+      "status_counts": {
+        "clarify": 5,
+        "ready": 2,
+        "unsupported": 5
+      },
+      "structural_errors": [
+        "cp2-01",
+        "cp2-02",
+        "cp2-05",
+        "cp2-06",
+        "cp2-08"
+      ],
+      "symbol_by_gold_ticker": {
+        "GAZP": {
+          "N": 3,
+          "n": 1
+        },
+        "SBER": {
+          "N": 3,
+          "n": 1
+        }
+      },
+      "unsupported_status": {
+        "N": 3,
+        "n": 3
+      },
+      "without_usable_answer": []
+    },
+    "template": {
+      "abstentions": 9,
+      "clarify_status_and_fields": {
+        "N": 3,
+        "n": 0
+      },
+      "exact_ready": {
+        "N": 6,
+        "n": 0
+      },
+      "human_label_review": "pending",
+      "human_semantics": {
+        "clarify": {
+          "confirmed_correct": null,
+          "reviewed": {
+            "N": 3,
+            "n": 0
+          },
+          "status": "not_assessed"
+        },
+        "unsupported": {
+          "confirmed_correct": null,
+          "reviewed": {
+            "N": 3,
+            "n": 0
+          },
+          "status": "not_assessed"
+        }
+      },
+      "planned": 12,
+      "predictions_sha256": "e19439d2c1e1f9aae20c43d4f0309b549fc5592c88f2f97b5c69be180d7b1586",
+      "quality_status": "measured_against_provisional_gold",
+      "ready_fields": {
+        "from": {
+          "N": 6,
+          "n": 0
+        },
+        "kind": {
+          "N": 6,
+          "n": 0
+        },
+        "on_equal": {
+          "N": 6,
+          "n": 0
+        },
+        "symbol": {
+          "N": 6,
+          "n": 0
+        },
+        "to": {
+          "N": 6,
+          "n": 0
+        },
+        "window": {
+          "N": 6,
+          "n": 0
+        }
+      },
+      "schema_accepted": {
+        "N": 12,
+        "n": 3
+      },
+      "status_counts": {
+        "abstain": 9,
+        "unsupported": 3
+      },
+      "structural_errors": [
+        "cp2-01",
+        "cp2-02",
+        "cp2-03",
+        "cp2-04",
+        "cp2-05",
+        "cp2-06",
+        "cp2-07",
+        "cp2-08",
+        "cp2-09"
+      ],
+      "substantive": {
+        "N": 12,
+        "n": 3
+      },
+      "symbol_by_gold_ticker": {
+        "GAZP": {
+          "N": 3,
+          "n": 0
+        },
+        "SBER": {
+          "N": 3,
+          "n": 0
+        }
+      },
+      "unsupported_status": {
+        "N": 3,
+        "n": 3
+      },
+      "without_usable_answer": []
+    }
+  },
+  "rubric_sha256": "7c4ab204705a993e0a1ec07e538b6b0afb432c4a3e7c16a128a630ac2d3500a3"
+}

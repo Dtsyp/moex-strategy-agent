@@ -1,0 +1,23 @@
+{
+  "corpus_version": "cp2-contract-v1",
+  "end_utc": "2026-12-07T15:14:38.448973+00:00",
+  "gold_sha256": "f707117f6e1fff7bacd644faf0b0b390abe49063d3a7f0eb9d918841c3421617",
+  "id": "b95c36f9-94dc-4365-9646-c9176f345a3f",
+  "mode": "template",
+  "parser_sha256": "e0effd07f89c3b747cd3c9375844e3f73df01b53a80f25b7286a4cc78043f208",
+  "predictions_sha256": "e19439d2c1e1f9aae20c43d4f0309b549fc5592c88f2f97b5c69be180d7b1586",
+  "rows": 12,
+  "rubric_sha256": "7c4ab204705a993e0a1ec07e538b6b0afb432c4a3e7c16a128a630ac2d3500a3",
+  "start_utc": "2026-12-07T15:14:38.440064+00:00",
+  "versions": {
+    "model": [
+      "template-v1"
+    ],
+    "prompt_hash": [
+      "658c75493482969a6d9a5cb8d41c3b0444110df8c94b6d8e4a436f532c45a019"
+    ],
+    "schema_hash": [
+      "d6ef2dca97350d80f6a1b84335855603ed259d0e102b7954aa0a11c4a553daab"
+    ]
+  }
+}

@@ -1,0 +1,164 @@
+[
+  {
+    "status": "clarify",
+    "missing": [
+      "window"
+    ],
+    "question": "За сколько торговых сессий считать среднюю?",
+    "mode": "live",
+    "model": "Qwen2.5-1.5B-Instruct-Q4_K_M",
+    "prompt_hash": "658c75493482969a6d9a5cb8d41c3b0444110df8c94b6d8e4a436f532c45a019",
+    "schema_hash": "d6ef2dca97350d80f6a1b84335855603ed259d0e102b7954aa0a11c4a553daab",
+    "run_id": "2826ee9a10cd4af4ab55e80f02f9ae45",
+    "attempts": 1,
+    "attempts_log": [
+      {
+        "attempt": 1,
+        "raw": "{\"status\":\"ready\",\"rule\":{\"symbol\":\"SBER\",\"from\":\"2024-02-01\",\"to\":\"2024-03-31\",\"kind\":\"close_above_sma\",\"window\":2,\"on_equal\":\"cash\"}}",
+        "reported_model": "Qwen2.5-1.5B-Instruct-Q4_K_M"
+      }
+    ],
+    "raw": "{\"status\":\"ready\",\"rule\":{\"symbol\":\"SBER\",\"from\":\"2024-02-01\",\"to\":\"2024-03-31\",\"kind\":\"close_above_sma\",\"window\":2,\"on_equal\":\"cash\"}}",
+    "validated_provider": {
+      "status": "ready",
+      "rule": {
+        "symbol": "SBER",
+        "from": "2024-02-01",
+        "to": "2024-03-31",
+        "kind": "close_above_sma",
+        "window": 2,
+        "on_equal": "cash"
+      }
+    },
+    "guard_applied": true,
+    "latency_ms": 12549,
+    "history": [
+      "За февраль и март 2024 держи Сбер, пока закрытие выше простой скользящей средней, иначе деньги."
+    ],
+    "tested_utc": "2026-12-07T15:15:16.014787+00:00"
+  },
+  {
+    "status": "ready",
+    "rule": {
+      "symbol": "SBER",
+      "from": "2024-02-01",
+      "to": "2024-03-31",
+      "kind": "close_above_sma",
+      "window": 5,
+      "on_equal": "cash"
+    },
+    "mode": "live",
+    "model": "Qwen2.5-1.5B-Instruct-Q4_K_M",
+    "prompt_hash": "658c75493482969a6d9a5cb8d41c3b0444110df8c94b6d8e4a436f532c45a019",
+    "schema_hash": "d6ef2dca97350d80f6a1b84335855603ed259d0e102b7954aa0a11c4a553daab",
+    "run_id": "2f40fe88ca4e4843a97cae150f420ca0",
+    "attempts": 1,
+    "attempts_log": [
+      {
+        "attempt": 1,
+        "raw": "{\n  \"status\": \"ready\",\n  \"rule\": {\n    \"symbol\": \"SBER\",\n    \"from\": \"2024-02-01\",\n    \"to\": \"2024-03-31\",\n    \"kind\": \"close_above_sma\",\n    \"window\": 5\n  \t,\n  \"on_equal\": \"cash\"\n  }\n}",
+        "reported_model": "Qwen2.5-1.5B-Instruct-Q4_K_M"
+      }
+    ],
+    "raw": "{\n  \"status\": \"ready\",\n  \"rule\": {\n    \"symbol\": \"SBER\",\n    \"from\": \"2024-02-01\",\n    \"to\": \"2024-03-31\",\n    \"kind\": \"close_above_sma\",\n    \"window\": 5\n  \t,\n  \"on_equal\": \"cash\"\n  }\n}",
+    "validated_provider": {
+      "status": "ready",
+      "rule": {
+        "symbol": "SBER",
+        "from": "2024-02-01",
+        "to": "2024-03-31",
+        "kind": "close_above_sma",
+        "window": 5,
+        "on_equal": "cash"
+      }
+    },
+    "guard_applied": false,
+    "latency_ms": 6923,
+    "history": [
+      "За февраль и март 2024 держи Сбер, пока закрытие выше простой скользящей средней, иначе деньги.",
+      "Окно средней — 5 торговых сессий."
+    ],
+    "tested_utc": "2026-12-07T15:15:22.939437+00:00"
+  },
+  {
+    "status": "clarify",
+    "missing": [
+      "window"
+    ],
+    "question": "За сколько торговых сессий считать среднюю?",
+    "mode": "live",
+    "model": "Qwen2.5-1.5B-Instruct-Q4_K_M",
+    "prompt_hash": "658c75493482969a6d9a5cb8d41c3b0444110df8c94b6d8e4a436f532c45a019",
+    "schema_hash": "d6ef2dca97350d80f6a1b84335855603ed259d0e102b7954aa0a11c4a553daab",
+    "run_id": "cc30c98b0df348e3a4fefed80fed0a75",
+    "attempts": 1,
+    "attempts_log": [
+      {
+        "attempt": 1,
+        "raw": "{\"status\":\"ready\",\"rule\":{\"symbol\":\"GAZP\",\"from\":\"2024-02-01\",\"to\":\"2024-03-31\",\"kind\":\"close_above_sma\",\"window\":5,\"on_equal\":\"cash\"}}",
+        "reported_model": "Qwen2.5-1.5B-Instruct-Q4_K_M"
+      }
+    ],
+    "raw": "{\"status\":\"ready\",\"rule\":{\"symbol\":\"GAZP\",\"from\":\"2024-02-01\",\"to\":\"2024-03-31\",\"kind\":\"close_above_sma\",\"window\":5,\"on_equal\":\"cash\"}}",
+    "validated_provider": {
+      "status": "ready",
+      "rule": {
+        "symbol": "GAZP",
+        "from": "2024-02-01",
+        "to": "2024-03-31",
+        "kind": "close_above_sma",
+        "window": 5,
+        "on_equal": "cash"
+      }
+    },
+    "guard_applied": true,
+    "latency_ms": 4705,
+    "history": [
+      "За февраль и март 2024 держи Газпром, пока закрытие выше простой скользящей средней, иначе деньги."
+    ],
+    "tested_utc": "2026-12-07T15:15:27.645604+00:00"
+  },
+  {
+    "status": "ready",
+    "rule": {
+      "symbol": "GAZP",
+      "from": "2024-02-01",
+      "to": "2024-03-31",
+      "kind": "close_above_sma",
+      "window": 2,
+      "on_equal": "cash"
+    },
+    "mode": "live",
+    "model": "Qwen2.5-1.5B-Instruct-Q4_K_M",
+    "prompt_hash": "658c75493482969a6d9a5cb8d41c3b0444110df8c94b6d8e4a436f532c45a019",
+    "schema_hash": "d6ef2dca97350d80f6a1b84335855603ed259d0e102b7954aa0a11c4a553daab",
+    "run_id": "7dd853ab908342f5892a0fd07169d4d2",
+    "attempts": 1,
+    "attempts_log": [
+      {
+        "attempt": 1,
+        "raw": "{\n  \"status\": \"ready\",\n  \"rule\": {\n    \"symbol\": \"GAZP\",\n    \"from\": \"2024-02-01\",\n    \"to\": \"2024-03-31\",\n    \"kind\": \"close_above_sma\",\n    \"window\": 2\n  \t,\n  \"on_equal\": \"cash\"\n  }\n}",
+        "reported_model": "Qwen2.5-1.5B-Instruct-Q4_K_M"
+      }
+    ],
+    "raw": "{\n  \"status\": \"ready\",\n  \"rule\": {\n    \"symbol\": \"GAZP\",\n    \"from\": \"2024-02-01\",\n    \"to\": \"2024-03-31\",\n    \"kind\": \"close_above_sma\",\n    \"window\": 2\n  \t,\n  \"on_equal\": \"cash\"\n  }\n}",
+    "validated_provider": {
+      "status": "ready",
+      "rule": {
+        "symbol": "GAZP",
+        "from": "2024-02-01",
+        "to": "2024-03-31",
+        "kind": "close_above_sma",
+        "window": 2,
+        "on_equal": "cash"
+      }
+    },
+    "guard_applied": false,
+    "latency_ms": 7217,
+    "history": [
+      "За февраль и март 2024 держи Газпром, пока закрытие выше простой скользящей средней, иначе деньги.",
+      "Окно средней — 2 торговых сессии."
+    ],
+    "tested_utc": "2026-12-07T15:15:34.864156+00:00"
+  }
+]
