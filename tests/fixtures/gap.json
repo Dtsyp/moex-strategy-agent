@@ -1,0 +1,18 @@
+{
+  "source": "synthetic_fixture",
+  "rule": {"symbol":"TEST","from":"2024-02-01","to":"2024-02-06","kind":"close_above_sma","window":2,"on_equal":"cash"},
+  "cash": 1000,
+  "fee": 0,
+  "slippage": 0,
+  "bars": [
+    {"date":"2024-01-31","open":100,"close":100},
+    {"date":"2024-02-01","open":100,"close":90},
+    {"date":"2024-02-02","open":95,"close":110},
+    {"date":"2024-02-05","open":125,"close":95},
+    {"date":"2024-02-06","open":100,"close":103}
+  ],
+  "expected": {
+    "strategy_equity": [1000, 1000, 1000, 760, 800],
+    "buy_hold_equity": [1000, 900, 1100, 950, 1030]
+  }
+}

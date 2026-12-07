@@ -41,21 +41,28 @@ def write_json(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
-def frozen_corpus():
-    freeze = read_json(EVAL / "freeze.json")
-    for name, field in (("gold.jsonl", "gold_sha256"), ("rubric.md", "rubric_sha256")):
-        if digest(EVAL / name) != freeze[field]:
-            raise ValueError(f"Изменился замороженный файл {name}")
-    gold = read_lines(EVAL / "gold.jsonl")
+def frozen_corpus(corpus=EVAL):
+    freeze = read_json(corpus / "freeze.json")
+    gold_path = corpus / "gold.jsonl"
+    rubric_path = corpus / "rubric.md"
+    if not rubric_path.exists():
+        rubric_path = EVAL / "rubric.md"
+    for path, field in ((gold_path, "gold_sha256"), (rubric_path, "rubric_sha256")):
+        if digest(path) != freeze[field]:
+            raise ValueError(f"Изменился замороженный файл {path.name}")
+    gold = read_lines(gold_path)
     if len({g["id"] for g in gold}) != len(gold) or Counter(g["gold_status"] for g in gold) != freeze["expected"]:
         raise ValueError("Нарушена структура корпуса")
     return freeze, gold
 
 
-def run(mode, out):
+def run(mode, out, corpus=EVAL):
     from .parser import parse
 
-    freeze, gold = frozen_corpus()
+    freeze, gold = frozen_corpus(corpus)
+    scope_hash = freeze.get("scope_sha256")
+    if scope_hash and digest(ROOT / "configs" / "scope.json") != scope_hash:
+        raise ValueError("Область приложения изменилась после заморозки корпуса")
     out.mkdir(parents=True, exist_ok=True)
     path = out / f"{mode}.jsonl"
     manifest = out / f"{mode}.manifest.json"
@@ -94,6 +101,8 @@ def run(mode, out):
             "gold_sha256": freeze["gold_sha256"], "rubric_sha256": freeze["rubric_sha256"],
             "parser_sha256": parser_hash, "versions": versions, "predictions_sha256": digest(partial),
             "start_utc": start, "end_utc": datetime.now(timezone.utc).isoformat(), "rows": len(rows)}
+    if scope_hash:
+        seal["scope_sha256"] = scope_hash
     partial.rename(path)
     write_json(manifest, seal)
     print(f"{mode}: {len(rows)} ID, {path}, sha256={seal['predictions_sha256']}")
@@ -212,8 +221,8 @@ def load_judgments(path, freeze, gold):
     return judgments
 
 
-def score(run_dir, modes):
-    freeze, gold = frozen_corpus()
+def score(run_dir, modes, corpus=EVAL):
+    freeze, gold = frozen_corpus(corpus)
     judgment_path = run_dir / "judgments.jsonl"
     judgments = load_judgments(judgment_path, freeze, gold) if judgment_path.exists() else {}
     result = {"corpus_version": freeze["version"], "gold_sha256": freeze["gold_sha256"], "rubric_sha256": freeze["rubric_sha256"],
@@ -221,7 +230,8 @@ def score(run_dir, modes):
     for mode in modes:
         path = run_dir / f"{mode}.jsonl"
         seal = read_json(run_dir / f"{mode}.manifest.json")
-        if (seal["mode"] != mode or digest(path) != seal["predictions_sha256"] or seal["gold_sha256"] != freeze["gold_sha256"]
+        if (seal["mode"] != mode or seal.get("scope_sha256") != freeze.get("scope_sha256")
+                or digest(path) != seal["predictions_sha256"] or seal["gold_sha256"] != freeze["gold_sha256"]
                 or seal["rubric_sha256"] != freeze["rubric_sha256"] or seal["corpus_version"] != freeze["version"]):
             raise ValueError("Контрольные суммы или версии прогона расходятся")
         rows = read_lines(path)
@@ -253,11 +263,13 @@ def main():
     score_cmd.add_argument("--mode", choices=MODES)
     score_cmd.add_argument("--run", type=Path, default=DEFAULT_RUN)
     score_cmd.add_argument("--output", type=Path)
+    for command in (run_cmd, score_cmd):
+        command.add_argument("--corpus", type=Path, default=EVAL, help="Папка с gold.jsonl и freeze.json")
     args = parser.parse_args()
     if args.command == "run":
-        run(args.mode, args.out)
+        run(args.mode, args.out, args.corpus)
         return
-    result = score(args.run, [args.mode] if args.mode else MODES)
+    result = score(args.run, [args.mode] if args.mode else MODES, args.corpus)
     if args.output:
         write_json(args.output, result)
     else:

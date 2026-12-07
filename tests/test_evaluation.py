@@ -1,6 +1,7 @@
 import copy
 import unittest
 from pathlib import Path
+from shutil import copyfile
 from tempfile import TemporaryDirectory
 
 from moex_agent import evaluation as ev
@@ -76,6 +77,26 @@ class EvaluationTest(unittest.TestCase):
         row["response"]["question"] = "Другое?"
         with self.assertRaises(ValueError):
             ev.summarize(self.gold, rows, "template", judgments)
+
+    def test_alternative_corpus_has_its_own_seal_and_shares_a_pinned_rubric(self):
+        with TemporaryDirectory() as tmp:
+            corpus = Path(tmp) / "test-corpus"
+            corpus.mkdir()
+            path = corpus / "gold.jsonl"
+            copyfile(ev.EVAL / "gold.jsonl", path)
+            path.write_text(path.read_text(encoding="utf-8").replace("cp2-", "alt-"), encoding="utf-8")
+            freeze = {**self.freeze, "version": "alternative", "gold_sha256": ev.digest(path)}
+            ev.write_json(corpus / "freeze.json", freeze)
+            run = Path(tmp) / "run"
+            ev.run("template", run, corpus)
+            result = ev.score(run, ["template"], corpus)
+            self.assertEqual(result["gold_sha256"], freeze["gold_sha256"])
+            with self.assertRaises(ValueError):
+                ev.score(run, ["template"], ev.EVAL)
+            # Local rubric, when supplied, must match the frozen checksum.
+            (corpus / "rubric.md").write_text("incompatible", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                ev.frozen_corpus(corpus)
 
     def test_score_rejects_modified_bytes(self):
         with TemporaryDirectory() as tmp:

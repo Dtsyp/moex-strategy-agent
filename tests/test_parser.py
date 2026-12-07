@@ -78,3 +78,61 @@ class ParserTests(unittest.TestCase):
     def test_empty_or_excessive_input_never_calls_provider(self):
         for invalid in ([], [""], ["x" * 16001], 1, [None]):
             self.assertEqual(parser.parse(invalid, "live")["attempts"], 0)
+
+class GuardLanguageTests(unittest.TestCase):
+    def setUp(self):
+        self.area = parser.scope()
+        self.proposal = parser._rule("GAZP", 5, self.area)
+        self.rule = "Дневное закрытие Газпрома выше SMA(5) — в позиции, в остальных случаях — в деньгах."
+
+    def guard(self, text):
+        return parser._guard_ready([text], self.proposal, self.area)
+
+    def test_supported_date_formats_and_semantic_endpoint_order(self):
+        for span in ["с 1.2.2024 по 31.03.2024", "01/02/2024 — 31/03/2024",
+                     "2024-02-01 — 2024-03-31", "до 31 марта 2024, начиная с 1 февраля 2024",
+                     "с 1 февраля по 31 марта 2024", "февраль и март 2024"]:
+            with self.subTest(span=span):
+                self.assertEqual(self.guard(self.rule + " Период " + span)["status"], "ready")
+
+    def test_dates_and_units_cannot_supply_a_missing_window(self):
+        text = self.rule.replace("SMA(5)", "SMA") + " С 01.02.2024 по 31.03.2024."
+        self.assertIn("window", self.guard(text)["missing"])
+        text += " Купи также 5 акций."
+        self.assertNotEqual(self.guard(text)["status"], "ready")
+
+    def test_invalid_extra_or_inverted_dates(self):
+        for span in ["с 03.02.2024 по 31.03.2024", "31.03.2024 – 01.02.2024",
+                     "с 31 марта по 1 февраля 2024", "с 01.02.2024 по 31.03.2024 и до 15.04.2024",
+                     "с 31.02.2024 по 31.03.2024", "только за март 2024"]:
+            with self.subTest(span=span):
+                self.assertEqual(self.guard(self.rule + " Период " + span)["status"], "unsupported")
+
+    def test_reordered_state_clauses_and_sma_notations(self):
+        common = "Февраль и март 2024, GAZP. "
+        for phrase in [
+            "Если закрытие ниже или равно простой средней за пять дней, держать деньги. Если выше — в позиции.",
+            "Держать бумагу, пока закрытие выше пятидневной простой средней. Иначе держать деньги.",
+            "Выше SMA5 по закрытию — акции, иначе деньги.",
+            "Закрытие выше SMA(5) — покупаю. Выхожу в деньги, если закрытие не выше.",
+            "Если закрытие строго выше SMA-5 — в позиции, при равенстве и ниже — в деньгах.",
+        ]:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(self.guard(common + phrase)["status"], "ready")
+
+    def test_unknown_or_contradictory_qualifiers_stop_execution(self):
+        text = self.rule + " За февраль и март 2024."
+        for extra in [
+            "Но если губернатор выступает.", "Только по четвергам.", "Кроме утренних сессий.",
+            "Не покупай.", "Если объем удвоится.", "Акций должно быть 5.",
+            "При равенстве держу акции.", "При этом выходи, если выше средней.",
+        ]:
+            with self.subTest(extra=extra):
+                self.assertNotEqual(self.guard(text + " " + extra)["status"], "ready")
+
+    def test_inverted_position_direction_in_both_word_orders(self):
+        for phrase in ["При закрытии выше SMA(5) продаю, ниже или равно — в позиции.",
+                       "Покупаю при закрытии ниже SMA(5), продаю при закрытии выше.",
+                       "В позиции при закрытии не ниже SMA(5), иначе в деньгах."]:
+            with self.subTest(phrase=phrase):
+                self.assertNotEqual(self.guard("GAZP, за февраль и март 2024. " + phrase)["status"], "ready")

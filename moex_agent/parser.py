@@ -125,70 +125,241 @@ def _template(history, area):
     return _clarify(missing) if missing else _rule(symbol, window, area)
 
 
+SYMBOL_ALIASES = {"SBER": r"\bsber\b|\bсбер(?:банк)?[а-я]*\b",
+                  "GAZP": r"\bgazp\b|\bгазпром[а-я]*\b"}
+MONTHS = ("январ", "феврал", "март", "апрел", "ма[йяе]", "июн", "июл", "август",
+          "сентябр", "октябр", "ноябр", "декабр")
+MONTH = r"\b(?:" + "|".join(MONTHS) + r")\w*\b"
+DATE_TOKEN = re.compile(
+    r"\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}([./-])\d{1,2}\1\d{4})\b|"
+    r"\b\d{1,2}\s+" + MONTH + r"(?:\s+20\d{2})?"
+)
+
+
+def _period(text, area):
+    """Validate range, preserving date order/roles. Strip dates before indicator extraction."""
+    from datetime import date
+
+    start, end = (date.fromisoformat(area[k]) for k in ("from", "to"))
+    year_tokens = set(re.findall(r"\b20\d{2}\b", text))
+    if year_tokens - {str(start.year), str(end.year)}:
+        return "unsupported", text
+    endpoints = []
+    for m in DATE_TOKEN.finditer(text):
+        token = m.group()
+        numbers = [int(x) for x in re.findall(r"\d+", token)]
+        try:
+            if re.search(r"[а-я]", token):
+                month = next(n for n, stem in enumerate(MONTHS, 1) if re.search(stem, token))
+                dt = date(numbers[1] if len(numbers) == 2 else start.year, month, numbers[0])
+            elif len(token.split("-")[0]) == 4 and "-" in token:
+                dt = date(*numbers)
+            else:
+                day, month, year = numbers
+                dt = date(year, month, day)
+        except ValueError:
+            return "unsupported", text
+        before = text[max(0, m.start() - 32):m.start()]
+        is_start = re.search(r"\b(?:с|от|начал\w*|старт\w*)\s*[:=—-]?\s*$", before)
+        is_end = re.search(r"\b(?:по|до|конец|конца|окончани\w*)\s*[:=—-]?\s*$", before)
+        if dt not in (start, end) or (is_start and dt != start) or (is_end and dt != end):
+            return "unsupported", text
+        endpoints.append((dt, bool(is_start or is_end)))
+    months = [n for n, stem in enumerate(MONTHS, 1) if re.search(r"\b" + stem, text)]
+    if any(n < start.month or n > end.month for n in months):
+        return "unsupported", text
+    clean = re.sub(r"\b20\d{2}\b", " ", DATE_TOKEN.sub(" ", text))
+    if not year_tokens:
+        return "missing", clean
+    if endpoints:
+        if {dt for dt, _ in endpoints} == {start, end}:
+            if endpoints[0][0] == end and not any(label for _, label in endpoints):
+                return "unsupported", clean
+            return "ok", clean
+        # An isolated precise endpoint and two month names do not specify a full date range.
+        return "missing", clean
+    # Named whole months represent the v1 interval only.
+    full_months = ((start.isoformat(), end.isoformat()) == ("2024-02-01", "2024-03-31")
+                   and months == [2, 3])
+    if (len(months) == 1 and re.search(r"\b(?:за|только в)\s+" + MONTH, text)) or re.search(
+            r"\b(?:с|от)\s+марта?\b|\b(?:до|по)\s+феврал", text):
+        return "unsupported", clean
+    return ("ok" if full_months else "missing"), clean
+
+
+NUMBER = (r"(?:\d{1,4}|два|две|двух|двумя|пять|пяти|пятью|десять|десяти|десятью|"
+          r"три|трех|четыре|четырех|шесть|шести|семь|семи|восемь|восьми|девять|девяти)")
+UNIT = r"(?:сесси\w*|дн(?:я|ей|и|е|ев\w*)|день|период\w*|бар\w*|свеч\w*|закрыти\w*)"
+WINDOW_PATTERNS = [
+    re.compile(r"\bsma\s*[-(:=]?\s*(?P<n>" + NUMBER + r")\s*\)?"),
+    re.compile(r"\b(?:окн\w*|период\w*|длин\w*|средн\w*)\s*(?:средн\w*|усреднения|sma)?"
+               r"\s*(?:за|из|по|на|в|=|:|—|-)?\s*(?P<n>" + NUMBER + r")\b"),
+    re.compile(r"(?<![а-я\d])(?P<n>" + NUMBER + r")\s*[- ]?\s*(?:торгов\w*\s+)?" + UNIT),
+]
+NUMBERS = {"два": 2, "две": 2, "двух": 2, "двумя": 2,
+           "пять": 5, "пяти": 5, "пятью": 5, "десять": 10, "десяти": 10, "десятью": 10}
+
+
+def _window(clean, last_reply):
+    evidence = {}
+    for pattern in WINDOW_PATTERNS:
+        for m in pattern.finditer(clean):
+            evidence[m.span("n")] = m.group("n")
+    if last_reply:
+        reply = re.fullmatch(r"\s*(?:за|на)?\s*(" + NUMBER + r")\s*[,;.!]?\s*(?:да)?\s*[.!]?\s*", last_reply)
+        if reply:
+            offset = clean.rfind(last_reply)
+            if offset >= 0:
+                evidence[(offset + reply.start(1), offset + reply.end(1))] = reply[1]
+    windows = {int(value) if value.isdigit() else NUMBERS.get(value, -1) for value in evidence.values()}
+    residue = list(clean)
+    for start, end in evidence:
+        residue[start:end] = " " * (end - start)
+    return windows, "".join(residue)
+
+
+# Each clause must assign equities to the positive state and cash to the complementary states.
+# Consume compound comparisons and cash phrases before scanning their individual words.
+STATE_TOKENS = (
+    ("F", r"(?:во?\s+)?(?:всех\s+)?(?:остальн\w*|прочих|других|иных)\s+случа\w*|"
+          r"в\s+противном\s+случае|в\s+остальн\w*\s+время|иначе"),
+    ("LE", r"(?:ниже|меньше)\s*(?:или|либо|/)\s*(?:равн\w*|на\s+уровне)|"
+           r"(?:равн\w*|на\s+уровне)\s*(?:или|либо|/)\s*(?:ниже|меньше)|"
+           r"не\s+(?:выше|больше|превыша\w*)|<=|≤"),
+    ("GE", r"(?:выше|больше)\s*(?:или|либо|/)\s*равн\w*|не\s+(?:ниже|меньше)|>=|≥"),
+    ("H", r"выше|больше|превыша\w*|>"),
+    ("L", r"ниже|меньше|<"),
+    ("E", r"(?:при\s+)?равенств\w*|равн[ыоае]\b|совпада\w*|на\s+уровне"),
+    ("C", r"(?:остава\w*|остаюсь|нахожусь|держ\w*)\s+(?:в\s+)?(?:деньг\w*|денеж\w*|к[еэ]ш\w*)|"
+          r"(?:держ\w*|остав\w*)\s+наличн\w*|деньг\w*|денеж\w*|к[еэ]ш\w*|вне\s+(?:рынка|позиции)|"
+          r"без\s+(?:акци\w*|позиции)|выход\w*|выхо[дж]\w*|прода\w*|закрыва\w*\s+позици\w*|"
+          r"закрыть\s+позици\w*|ликвидир\w*\s+позици\w*"),
+    ("S", r"(?:(?<=[—–:])\s*акци\w*|в\s+(?:позици\w*|акци\w*|бумаг\w*|лонге)|покуп\w*|куп\w*|держ\w*|"
+          r"вход\w*|вхож\w*|открыва\w*\s+позици\w*|открыть\s+позици\w*|влад\w*|удерж\w*)"),
+)
+STATE_REGEX = re.compile("|".join("(?P<" + key + ">" + expr + ")" for key, expr in STATE_TOKENS))
+
+
+def _states(text):
+    tokens = [m.lastgroup for m in STATE_REGEX.finditer(text)]
+    # Consecutive synonyms ("купить и держать", "продаю и в деньги") describe one action.
+    tokens = [v for i, v in enumerate(tokens) if i == 0 or v != tokens[i - 1]]
+    if not tokens or "H" not in tokens or "S" not in tokens:
+        return "condition"
+    # Try both syntaxes: "выше — акции, иначе — деньги" and "акции, пока выше; деньги, если ниже".
+    # The user may change word order between clauses. Enumerate pairs bounded by clause breaks.
+    # Dynamic programming enumerates adjacent comparisons with one action, in either order.
+    valid_states = {"S": {"H"}, "C": {"L", "E", "LE", "F"}}
+    def choices(offset, known):
+        if offset == len(tokens):
+            if "H" not in known:
+                return set()
+            return {frozenset(known)}
+        outcomes = set()
+        for length in (2, 3):
+            group = tokens[offset:offset+length]
+            if len(group) < length:
+                continue
+            actions = [v for v in group if v in ("S", "C")]
+            if len(actions) != 1 or group[0] not in ("S", "C") and group[-1] not in ("S", "C"):
+                continue
+            states = {v for v in group if v not in ("S", "C")}
+            if states <= valid_states[actions[0]]:
+                outcomes.update(choices(offset + length, known | states))
+        return outcomes
+    # Conservative upper bound for highly repetitive/contradictory instructions.
+    if len(tokens) > 16:
+        return "condition"
+    options = choices(0, set())
+    if not options:
+        return "condition"
+    if any("F" in states or "LE" in states or {"L", "E"} <= states for states in options):
+        return "ok"
+    return "on_equal"
+
+
+# Unknown content words can express an extra trading condition. Require confirmation in
+# the form of a revised rule if their meaning is outside the supported vocabulary.
+RULE_WORDS = re.compile(
+    r"(?:а|без|был[аио]?|бы|в|во|весь|вся|все\w*|для|до|его|ее|же|за|и|из|или|к|как|ко|"
+    r"между|на|над|но|ни|о|об|от|перед|по|под|пока|после|при|про|с|со|то|у|чем|что|"
+    r"чтобы|я|мы|мне|моя|мой|мою|эт\w*|если|когда|пусть|где|тогда|иначе|то|да|либо|"
+    r"пожалуйста|значит|именно|включительно|включая|включить|соответственно|"
+    r"провер\w*|проверь\w*|покаж\w*|посчита\w*|рассчита\w*|проверя\w*|проверяю|"
+    r"возьм\w*|взять|бери|бер[уе]\w*|использ\w*|исполн\w*|счита\w*|тестир\w*|протестир\w*|"
+    r"правил\w*|стратеги\w*|текст\w*|описани\w*|хочу|хотим|нуж\w*|следующ\w*|"
+    r"расчет\w*|результат\w*|бэктест\w*|истори\w*|инструмент\w*|тикер\w*|бумаг\w*|"
+    r"феврал\w*|март\w*|месяц\w*|год\w*|г|период\w*|интервал\w*|дат\w*|"
+    r"начал\w*|начин\w*|старт\w*|конец|конц\w*|оконча\w*|время|отрез\w*|"
+    r"сбер\w*|газпром\w*|sber|gazp|sma|tqbr|close|rub|мосбирж\w*|"
+    r"акци\w*|позици\w*|предыдущ\w*|остальн\w*|случа\w*|услови\w*|друг\w*|"
+    r"проч\w*|ины[ехм]|противн\w*|наличн\w*|к[еэ]ш\w*|деньг\w*|денеж\w*|рынк\w*|"
+    r"днем|день|дн\w*|ежеднев\w*|торг\w*|сесси\w*|свеч\w*|бар\w*|"
+    r"средн\w*|прост\w*|скользя\w*|арифметич\w*|усреднен\w*|значени\w*|индикатор\w*|"
+    r"окн\w*|длин\w*|последн\w*|параметр\w*|два|две|двух\w*|двумя|пят[ьи]\w*|десят[ьи]\w*|"
+    r"цен[еуыа]?|котировк\w*|закры\w*|равн\w*|равенств\w*|совпад\w*|уровн\w*|"
+    r"выше|ниже|больше|меньше|превыш\w*|строго|"
+    r"актив\w*|держ\w*|удерж\w*|влад\w*|лонг\w*|покуп\w*|куп\w*|вход\w*|вхож\w*|"
+    r"переход\w*|перехож\w*|выход\w*|выхо[дж]\w*|выйти|прода\w*|продаж\w*|вне|"
+    r"остаюсь|остава\w*|остав\w*|сохран\w*|нахож\w*|откр\w*|обратн\w*|перев\w*|"
+    r"фиксир\w*|стои\w*|ликвидир\w*|использ\w*)"
+)
+
+
 def _guard_ready(history, proposal, area):
-    """Require textual evidence for an executable proposal; never promote a refusal to ready."""
+    """Check evidence for executable proposals. Only a complete positive decision can reach confirmation."""
     if proposal["status"] != "ready":
         return proposal
     rule = proposal["rule"]
     text = " ".join(history).casefold().replace("ё", "е")
     for pattern, code in [
-        (r"пересеч|пересек|перес[её]к", "crossing"),
-        (r"шорт|коротк\w* позици", "short"),
-        (r"\brsi\b|\bema\b|экспоненциальн|взвешенн", "indicator"),
-        (r"при равенств[^.!?]{0,40}(?:ничего не дел|сохран|остав|прежн)", "on_equal"),
-        (r"лукойл|яндекс|(?:\blkoh\b|\bydex\b)", "symbol"),
-        (r"внутридн|внутри дня|часов(?:ые|ой|ых)|минутн|недельн", "condition"),
-        (r"(?:купи|покупа\w*|входи|держи)[^,.;!?]{0,65}ниже|(?:продай|продава\w*|выхожу)[^,.;!?]{0,55}выше", "condition"),
-        (r"стоп[- ]?лосс|тейк[- ]?профит|кредитн\w* плеч|добав\w* позици", "condition"),
+        (r"пересеч|пересек", "crossing"), (r"шорт|коротк\w* позици", "short"),
+        (r"\brsi\b|\bema\b|экспоненциальн|взвешенн|macd|боллинджер", "indicator"),
+        (r"при равенств[^.!?]{0,45}(?:ничего не дел|(?:сохран|остав)\w*\s+(?:текущ|прежн|позици)|прежн)", "on_equal"),
+        (r"лукойл|яндекс|\blkoh\b|\bydex\b", "symbol"),
+        (r"внутридн|внутри дня|часов(?:ые|ой|ых)|минутн|недельн|стоп[- ]?лосс|тейк[- ]?профит|"
+         r"плеч[оа]|плечом|добав\w* позици|объем|оборот|ликвидн|прибыл|убыт|"
+         r"волатильн|импульс|новост|дивиденд|цен\w* открыти|цена откро|раз в|процент|%", "condition"),
     ]:
         if re.search(pattern, text):
             return {"status": "unsupported", "reason": code}
-
-    aliases = {"SBER": r"\bsber\b|сбер", "GAZP": r"\bgazp\b|газпром"}
-    tickers = {s for s, pattern in aliases.items() if re.search(pattern, text)}
-    # Unknown upper-case Latin tickers cannot be silently changed to a known stock.
+    tickers = {s for s, pattern in SYMBOL_ALIASES.items() if re.search(pattern, text)}
     explicit_names = set(re.findall(r"\b[A-Z]{3,7}\b", " ".join(history)))
-    if explicit_names - set(area["symbols"]) - {"SMA", "TQBR", "RUB"}:
+    if explicit_names - set(area["symbols"]) - {"SMA", "TQBR", "RUB", "CLOSE"}:
         return {"status": "unsupported", "reason": "symbol"}
     if len(tickers) > 1:
         return {"status": "unsupported", "reason": "multiple_symbols"}
     missing = []
     if tickers != {rule["symbol"]}:
         missing.append("symbol")
-    dates = re.findall(r"\b\d{4}-\d{2}-\d{2}\b", text)
-    years = set(re.findall(r"\b20\d{2}\b", text))
-    named_period = (("феврал" in text and "март" in text) and
-                    (area["from"], area["to"]) == ("2024-02-01", "2024-03-31"))
-    extra_month = re.search(r"\b(?:январ|апрел|ма[йяе]\b|июн|июл|август|сентябр|октябр|ноябр|декабр)", text)
-    if years - {area["from"][:4], area["to"][:4]} or extra_month:
+    period, clean = _period(text, area)
+    if period == "unsupported":
         return {"status": "unsupported", "reason": "period"}
-    if dates and set(dates) - {area["from"], area["to"]}:
-        return {"status": "unsupported", "reason": "period"}
-    month_days = re.findall(r"\b(\d{1,2})[ -]+(феврал|март)", text)
-    if any((month == "феврал" and int(day) != 1) or
-           (month == "март" and int(day) != 31) for day, month in month_days):
-        return {"status": "unsupported", "reason": "period"}
-    if not years or not ((set(dates) == {area["from"], area["to"]}) or named_period):
+    if period == "missing":
         missing.append("period")
-    if not re.search(r"\bsma\b|прост\w*[^.!?]{0,30}средн|средн\w*[^.!?]{0,25}прост", text):
+    if not re.search(r"\bsma(?=\b|\d)|прост\w*[^.!?]{0,35}средн|средн\w*[^.!?]{0,35}прост", clean):
         missing.append("kind")
-    undated = re.sub(r"\d{4}-\d{2}-\d{2}|\b20\d{2}\b|\b\d{1,2}[ -]+(?:феврал|март)\w*", " ", text)
-    numeric = {int(v) for v in re.findall(r"(?<!\d)\d{1,3}(?!\d)", undated)}
-    for n, pattern in [(2, r"\b(?:два|две|двух|двумя)"), (5, r"\bпят(?:ь|и|ью)"),
-                       (10, r"\bдесят(?:ь|и|ью)")]:
-        if re.search(pattern, undated):
-            numeric.add(n)
-    if numeric - set(area["windows"]):
+    last = history[-1].casefold().replace("ё", "е") if len(history) > 1 else ""
+    windows, residue = _window(clean, last)
+    if windows - set(area["windows"]):
         return {"status": "unsupported", "reason": "window"}
-    if numeric != {rule["window"]}:
+    if windows != {rule["window"]}:
         missing.append("window")
-    cash = r"деньг|денеж|вне (?:рынка|позиции)|выход|выхо[дж]|прода|без (?:акци|позици)|кеш|закрыва"
-    otherwise = rf"(?:иначе|остальн\w* случа|прочих случа|при равенств|равн[аоы]? средн)[^.!?]{{0,65}}(?:{cash})"
-    if not re.search(otherwise, text):
-        missing.append("on_equal")
-    if not all(re.search(pattern, text) for pattern in
-               (r"закры|close", r"выше|превыш|больше", r"держ|куп|покуп|лонг|в позици|в акци|вхож|покупа|владе|остаюсь")):
+    if re.search(r"\d", residue):
+        return {"status": "unsupported", "reason": "condition"}
+    # Negated comparators with stable meaning are supported; other negations require clarification.
+    plain = re.sub(r"\bне\s+(?:выше|ниже|больше|меньше|превыша\w*)", "", clean)
+    if re.search(r"\b(?:не|никогда|нет|кроме|противоположн\w*|исключ\w*|только\s+если|"
+                 r"дополнительн\w*|одновременно|при\s+условии)\b", plain):
         missing.append("condition")
+    elif any(not RULE_WORDS.fullmatch(word) for word in re.findall(r"[а-яa-z]+", plain)):
+        missing.append("condition")
+    elif not re.search(r"закрыти|закрыва(?:ется|лась)|закрыл(?:ась|ся)|close", clean):
+        missing.append("condition")
+    else:
+        state = _states(clean)
+        if state != "ok":
+            missing.append(state)
     return _clarify(missing) if missing else proposal
 
 

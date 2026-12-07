@@ -1,0 +1,15 @@
+{
+  "version": "holdout-v2",
+  "created_at_utc": "2026-12-07T15:17:43.539275+00:00",
+  "gold_sha256": "6d125d54774c4bb7c3e418d11170846282cb2c3bf5316fc1a064ec47a949ca13",
+  "scope_sha256": "01e56cbf33d7ecf305def17e1593efa6ccea4f03238c801b7807fbc73ac454c4",
+  "rubric_sha256": "7c4ab204705a993e0a1ec07e538b6b0afb432c4a3e7c16a128a630ac2d3500a3",
+  "count": 12,
+  "expected": {
+    "ready": 6,
+    "clarify": 3,
+    "unsupported": 3
+  },
+  "annotation": "independent agent, blind to previous gold, parser, predictions and error analysis; pending human review",
+  "human_reviewed": false
+}

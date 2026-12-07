@@ -1,0 +1,160 @@
+{
+  "components": {
+    "data": {
+      "paths": [
+        "data/**",
+        "moex_agent/data.py",
+        "tests/test_data.py",
+        "configs/**"
+      ],
+      "depends_on": [],
+      "slice_checks": [
+        [
+          "python",
+          "-m",
+          "pytest",
+          "-q",
+          "tests/test_data.py"
+        ]
+      ]
+    },
+    "accounting": {
+      "paths": [
+        "moex_agent/engine.py",
+        "moex_agent/reference.py",
+        "moex_agent/compare.py",
+        "tests/test_engine.py",
+        "tests/test_compare.py",
+        "tests/fixtures/**"
+      ],
+      "depends_on": [],
+      "slice_checks": [
+        [
+          "python",
+          "-m",
+          "pytest",
+          "-q",
+          "tests/test_engine.py",
+          "tests/test_compare.py"
+        ]
+      ]
+    },
+    "parser": {
+      "paths": [
+        "moex_agent/parser.py",
+        "prompts/**",
+        "examples/**",
+        "tests/test_parser.py"
+      ],
+      "depends_on": [],
+      "slice_checks": [
+        [
+          "python",
+          "-m",
+          "pytest",
+          "-q",
+          "tests/test_parser.py"
+        ]
+      ]
+    },
+    "evaluation": {
+      "paths": [
+        "eval/**",
+        "moex_agent/evaluation.py",
+        "tests/test_evaluation.py"
+      ],
+      "depends_on": [
+        "parser"
+      ],
+      "slice_checks": [
+        [
+          "python",
+          "-m",
+          "pytest",
+          "-q",
+          "tests/test_evaluation.py"
+        ]
+      ]
+    },
+    "interface": {
+      "paths": [
+        "app.py",
+        "moex_agent/workflow.py",
+        "moex_agent/cli.py",
+        "moex_agent/demo_cases.py",
+        "moex_agent/offline_demo.py",
+        "tests/test_workflow.py",
+        "tests/browser_demo.py",
+        "moex_agent/__init__.py",
+        ".streamlit/**",
+        "runs/**"
+      ],
+      "depends_on": [
+        "data",
+        "accounting",
+        "parser"
+      ],
+      "slice_checks": [
+        [
+          "python",
+          "-m",
+          "pytest",
+          "-q",
+          "tests/test_workflow.py"
+        ]
+      ]
+    },
+    "release": {
+      "paths": [
+        "evidence/**",
+        "reports/**",
+        "README.md",
+        ".github/**",
+        ".engineering-pipeline/checks.json",
+        ".gitignore",
+        "requirements.lock"
+      ],
+      "depends_on": [
+        "interface",
+        "evaluation"
+      ],
+      "slice_checks": [
+        [
+          "python",
+          "-m",
+          "pytest",
+          "-q"
+        ]
+      ]
+    }
+  },
+  "full_checks": [
+    [
+      "python",
+      "-m",
+      "pytest",
+      "-q"
+    ],
+    [
+      "python",
+      "-m",
+      "moex_agent.evaluation",
+      "score",
+      "--run",
+      "eval/runs/cp2"
+    ],
+    [
+      "python",
+      "-m",
+      "moex_agent.evaluation",
+      "score",
+      "--corpus",
+      "eval/holdout-v2",
+      "--run",
+      "eval/runs/holdout-v2"
+    ]
+  ],
+  "gate_cache": {
+    "enabled": false
+  }
+}
