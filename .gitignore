@@ -2,7 +2,10 @@ __pycache__/
 .pytest_cache/
 *.py[cod]
 .venv/
+.venv*/
 .env
 .streamlit/secrets.toml
 runs/local/
 *.gguf
+/raw/
+/processed/
