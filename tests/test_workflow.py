@@ -39,6 +39,21 @@ class ConfirmationTests(TestCase):
             with self.assertRaises(ValueError):
                 workflow.make_proposal([self.text], "template", parsed)
 
+    def test_simulate_attaches_facts_and_explanation(self):
+        demo = json.loads((workflow.ROOT / "runs/demo/SBER-5.json").read_text(encoding="utf-8"))
+        primary = {"strategy": demo["strategy"], "buy_hold": demo["buy_hold"]}
+        verification = {"status": "passed", "first_difference": None, "difference_count": 0, "tolerances": {}}
+        with patch.object(workflow.engine, "calculate", return_value=primary), \
+             patch.object(workflow.reference, "calculate", return_value=primary), \
+             patch.object(workflow, "compare", return_value=verification):
+            result = workflow.simulate(self.card, self.card["confirmation_id"])
+        self.assertEqual(result["verification"]["status"], "passed")
+        self.assertIn("report_facts", result)
+        self.assertIn("explanation", result)
+        self.assertEqual(result["report_facts"]["rule"]["symbol"], "SBER")
+        self.assertTrue(result["explanation"]["validation"]["ok"], result["explanation"]["validation"])
+        self.assertIn("Не является инвестиционной рекомендацией", result["explanation"]["text"])
+
     def test_cli_cannot_reuse_a_card_after_mode_change(self):
         from contextlib import redirect_stdout
         from io import StringIO

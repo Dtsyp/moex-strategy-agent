@@ -53,24 +53,28 @@ class _Portfolio:
         self.curve.append((session, self.cash, self.qty, self.cash + self.qty * close))
 
     def result(self):
-        dates = [p[0] for p in self.curve]
-        values = [p[3] for p in self.curve]
+        dates = [point[0] for point in self.curve]
+        exact = [point[3] for point in self.curve]
+        # Пик просадки выбираем по float, как reference._summarize, чтобы на
+        # одинаковой кривой даты peak/trough совпадали между движками.
+        values = [float(value) for value in exact]
+        peaks = []
         high = values[0]
-        high_day = 0
-        depth = Decimal(0)
-        peak = trough = None
-        for index, value in enumerate(values):
+        for value in values:
             if value > high:
-                high, high_day = value, index
-            decline = (high - value) / high
-            if decline > depth:
-                depth, peak, trough = decline, high_day, index
-        recovery = None
-        if trough is not None:
+                high = value
+            peaks.append(high)
+        drawdowns = [0.0 if peak == 0 else 1 - value / peak for value, peak in zip(values, peaks)]
+        trough = max(range(len(drawdowns)), key=drawdowns.__getitem__)
+        peak = trough_date = recovery = None
+        depth = drawdowns[trough]
+        if depth:
+            peak = values.index(peaks[trough], 0, trough + 1)
+            trough_date = dates[trough]
             recovery = next((dates[i] for i in range(trough + 1, len(values))
-                             if values[i] >= values[peak]), None)
+                             if values[i] >= peaks[trough]), None)
         days = (date.fromisoformat(dates[-1]) - date.fromisoformat(dates[1])).days
-        growth = values[-1] / values[0]
+        growth = exact[-1] / exact[0]
         annual = None
         if days:
             projected = (growth ** (Decimal("365.25") / days) - 1) * 100
@@ -85,7 +89,7 @@ class _Portfolio:
             "return_pct": float((growth - 1) * 100),
             "max_drawdown_pct": float(depth * 100),
             "peak_date": dates[peak] if peak is not None else None,
-            "trough_date": dates[trough] if trough is not None else None,
+            "trough_date": trough_date,
             "recovery_date": recovery,
             "annualized_return_pct": annual,
         }
