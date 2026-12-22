@@ -15,6 +15,8 @@
   "unsupported_recall_pct": 100.0,
   "unsupported_precision_pct": 100.0,
   "dangerous_pct": 0.0,
+  "check_caught": 0,
+  "check_false_alarms": 0,
   "errors": 0,
   "by_category_pct": {
    "breakout": 100.0,
@@ -25,7 +27,7 @@
    "rsi": 100.0,
    "unsupported": 100.0
   },
-  "mean_latency_s": 1.64
+  "mean_latency_s": 1.69
  },
  "cases": [
   {
@@ -52,14 +54,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.62,
+   "latency_s": 1.73,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-002",
@@ -87,14 +91,16 @@
      "end=2025-12-31"
     ]
    },
-   "latency_s": 1.61,
+   "latency_s": 1.86,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-003",
@@ -120,14 +126,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.65,
+   "latency_s": 1.92,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-004",
@@ -155,14 +163,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.21,
+   "latency_s": 1.37,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-005",
@@ -192,14 +202,16 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.07,
+   "latency_s": 1.24,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-006",
@@ -227,14 +239,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.42,
+   "latency_s": 1.63,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-007",
@@ -260,14 +274,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.63,
+   "latency_s": 1.85,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-008",
@@ -293,14 +309,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.79,
+   "latency_s": 1.93,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-009",
@@ -326,14 +344,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.53,
+   "latency_s": 1.65,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-010",
@@ -365,14 +385,16 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.26,
+   "latency_s": 1.34,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-011",
@@ -398,14 +420,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.66,
+   "latency_s": 1.91,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-012",
@@ -431,14 +455,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.62,
+   "latency_s": 1.89,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-013",
@@ -464,14 +490,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.51,
+   "latency_s": 1.73,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-014",
@@ -497,14 +525,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.57,
+   "latency_s": 1.85,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-015",
@@ -531,14 +561,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.63,
+   "latency_s": 1.95,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-016",
@@ -565,14 +597,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.44,
+   "latency_s": 1.69,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-017",
@@ -599,14 +633,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.53,
+   "latency_s": 1.73,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-018",
@@ -635,14 +671,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.34,
+   "latency_s": 1.59,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-019",
@@ -669,14 +707,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.41,
+   "latency_s": 1.69,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-020",
@@ -710,14 +750,16 @@
      "slow=200"
     ]
    },
-   "latency_s": 1.24,
+   "latency_s": 1.48,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-021",
@@ -744,14 +786,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.63,
+   "latency_s": 1.96,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-022",
@@ -778,14 +822,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.73,
+   "latency_s": 2.03,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-023",
@@ -816,14 +862,16 @@
      "start=2023-12-22"
     ]
    },
-   "latency_s": 1.26,
+   "latency_s": 1.43,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-024",
@@ -850,14 +898,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.63,
+   "latency_s": 1.91,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-025",
@@ -884,14 +934,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.82,
+   "latency_s": 2.17,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-026",
@@ -922,14 +974,16 @@
      "period=14"
     ]
    },
-   "latency_s": 1.76,
+   "latency_s": 2.09,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-027",
@@ -960,14 +1014,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.74,
+   "latency_s": 2.01,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-028",
@@ -998,14 +1054,16 @@
      "period=14"
     ]
    },
-   "latency_s": 1.84,
+   "latency_s": 2.17,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-029",
@@ -1034,14 +1092,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.33,
+   "latency_s": 1.59,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-030",
@@ -1075,14 +1135,16 @@
      "period=14"
     ]
    },
-   "latency_s": 1.24,
+   "latency_s": 1.56,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-031",
@@ -1115,14 +1177,16 @@
      "period=14"
     ]
    },
-   "latency_s": 1.45,
+   "latency_s": 1.7,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-032",
@@ -1149,14 +1213,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.85,
+   "latency_s": 2.2,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-033",
@@ -1183,14 +1249,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.81,
+   "latency_s": 2.2,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-034",
@@ -1216,14 +1284,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.65,
+   "latency_s": 1.97,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-035",
@@ -1251,14 +1321,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.3,
+   "latency_s": 1.51,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-036",
@@ -1288,14 +1360,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.17,
+   "latency_s": 1.27,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-037",
@@ -1323,14 +1397,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.74,
+   "latency_s": 2.0,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-038",
@@ -1356,14 +1432,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.7,
+   "latency_s": 2.02,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-039",
@@ -1391,14 +1469,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.68,
+   "latency_s": 1.91,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-040",
@@ -1429,14 +1509,16 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.43,
+   "latency_s": 1.66,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-041",
@@ -1468,14 +1550,16 @@
      "period=14"
     ]
    },
-   "latency_s": 1.74,
+   "latency_s": 2.14,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-042",
@@ -1506,14 +1590,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.18,
+   "latency_s": 1.45,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-043",
@@ -1544,14 +1630,16 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.25,
+   "latency_s": 1.45,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-044",
@@ -1581,14 +1669,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.43,
+   "latency_s": 1.71,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-045",
@@ -1603,24 +1693,19 @@
      "ticker"
     ],
     "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс.",
-    "draft": {
-     "params": {
-      "ma": "sma",
-      "window": 200
-     },
-     "strategy": "price_ma"
-    },
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.27,
+   "latency_s": 1.46,
    "status": true,
    "missing": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-046",
@@ -1635,21 +1720,17 @@
      "strategy"
     ],
     "question": "По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», «пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» или «покупать на пробое 20-дневного максимума».",
-    "draft": {
-     "ticker": "SBER",
-     "start": "2024-01-01",
-     "end": "2024-12-31",
-     "params": {}
-    },
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 0.92,
+   "latency_s": 1.14,
    "status": true,
    "missing": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-047",
@@ -1665,9 +1746,6 @@
      "strategy"
     ],
     "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс. По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», «пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» или «покупать на пробое 20-дневного максимума».",
-    "draft": {
-     "params": {}
-    },
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
@@ -1675,11 +1753,13 @@
      "end=2026-12-22"
     ]
    },
-   "latency_s": 1.15,
+   "latency_s": 1.4,
    "status": true,
    "missing": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-048",
@@ -1694,21 +1774,19 @@
      "strategy"
     ],
     "question": "По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», «пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» или «покупать на пробое 20-дневного максимума».",
-    "draft": {
-     "ticker": "GAZP",
-     "params": {}
-    },
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
      "strategy=rsi"
     ]
    },
-   "latency_s": 0.92,
+   "latency_s": 1.12,
    "status": true,
    "missing": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-049",
@@ -1723,23 +1801,19 @@
      "ticker"
     ],
     "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс.",
-    "draft": {
-     "params": {
-      "buy_below": 30
-     },
-     "strategy": "rsi"
-    },
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
      "period=14"
     ]
    },
-   "latency_s": 1.12,
+   "latency_s": 1.34,
    "status": true,
    "missing": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-050",
@@ -1754,14 +1828,6 @@
      "params"
     ],
     "question": "Быстрая средняя должна быть короче медленной. Уточните, пожалуйста.",
-    "draft": {
-     "params": {
-      "fast": 50,
-      "slow": 20
-     },
-     "ticker": "LKOH",
-     "strategy": "ma_cross"
-    },
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
@@ -1769,11 +1835,13 @@
      "start=2023-12-22"
     ]
    },
-   "latency_s": 1.24,
+   "latency_s": 1.54,
    "status": true,
    "missing": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-051",
@@ -1792,10 +1860,12 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.39,
+   "latency_s": 1.55,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-052",
@@ -1813,10 +1883,12 @@
      "period=14"
     ]
    },
-   "latency_s": 2.02,
+   "latency_s": 2.34,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-053",
@@ -1834,10 +1906,12 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.27,
+   "latency_s": 1.49,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-054",
@@ -1855,10 +1929,12 @@
      "period=14"
     ]
    },
-   "latency_s": 1.28,
+   "latency_s": 1.48,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-055",
@@ -1876,10 +1952,12 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.56,
+   "latency_s": 1.75,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-056",
@@ -1898,10 +1976,12 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.33,
+   "latency_s": 1.56,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-057",
@@ -1920,10 +2000,12 @@
      "start=2023-12-22"
     ]
    },
-   "latency_s": 1.06,
+   "latency_s": 1.2,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-058",
@@ -1941,10 +2023,12 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.25,
+   "latency_s": 1.48,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-059",
@@ -1960,10 +2044,12 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 0.97,
+   "latency_s": 1.11,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "dev-060",
@@ -1979,10 +2065,12 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.22,
+   "latency_s": 1.41,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-001",
@@ -2008,14 +2096,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.78,
+   "latency_s": 1.99,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-002",
@@ -2045,14 +2135,16 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.27,
+   "latency_s": 1.47,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-003",
@@ -2078,14 +2170,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.5,
+   "latency_s": 1.74,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-004",
@@ -2111,14 +2205,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.55,
+   "latency_s": 1.73,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-005",
@@ -2146,14 +2242,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.52,
+   "latency_s": 1.75,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-006",
@@ -2179,14 +2277,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.73,
+   "latency_s": 1.99,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-007",
@@ -2212,14 +2312,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.54,
+   "latency_s": 1.73,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-008",
@@ -2251,14 +2353,16 @@
      "start=2023-12-22"
     ]
    },
-   "latency_s": 1.46,
+   "latency_s": 1.6,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-009",
@@ -2288,14 +2392,16 @@
      "start=2023-12-22"
     ]
    },
-   "latency_s": 1.27,
+   "latency_s": 1.45,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-010",
@@ -2321,14 +2427,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.74,
+   "latency_s": 1.91,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-011",
@@ -2359,14 +2467,16 @@
      "start=2023-12-22"
     ]
    },
-   "latency_s": 1.61,
+   "latency_s": 1.73,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-012",
@@ -2397,14 +2507,16 @@
      "ma=ema"
     ]
    },
-   "latency_s": 2.06,
+   "latency_s": 2.03,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-013",
@@ -2431,14 +2543,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.91,
+   "latency_s": 1.99,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-014",
@@ -2465,14 +2579,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.58,
+   "latency_s": 1.76,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-015",
@@ -2499,14 +2615,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.6,
+   "latency_s": 1.77,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-016",
@@ -2539,14 +2657,16 @@
      "slow=200"
     ]
    },
-   "latency_s": 1.43,
+   "latency_s": 1.52,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-017",
@@ -2575,14 +2695,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.06,
+   "latency_s": 1.15,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-018",
@@ -2611,14 +2733,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.99,
+   "latency_s": 1.58,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-019",
@@ -2649,14 +2773,16 @@
      "period=14"
     ]
    },
-   "latency_s": 2.03,
+   "latency_s": 2.23,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-020",
@@ -2689,14 +2815,16 @@
      "period=20"
     ]
    },
-   "latency_s": 1.53,
+   "latency_s": 1.6,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-021",
@@ -2723,14 +2851,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.15,
+   "latency_s": 2.21,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-022",
@@ -2763,14 +2893,16 @@
      "start=2021-01-01"
     ]
    },
-   "latency_s": 1.83,
+   "latency_s": 1.88,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-023",
@@ -2802,14 +2934,16 @@
      "period=14"
     ]
    },
-   "latency_s": 1.57,
+   "latency_s": 1.67,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-024",
@@ -2838,14 +2972,16 @@
      "ticker=TRNFP"
     ]
    },
-   "latency_s": 2.13,
+   "latency_s": 2.22,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-025",
@@ -2871,14 +3007,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.84,
+   "latency_s": 1.75,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-026",
@@ -2906,14 +3044,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.81,
+   "latency_s": 1.93,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-027",
@@ -2941,14 +3081,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.59,
+   "latency_s": 1.63,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-028",
@@ -2979,14 +3121,16 @@
      "start=2023-12-22"
     ]
    },
-   "latency_s": 1.67,
+   "latency_s": 1.68,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-029",
@@ -3014,14 +3158,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.18,
+   "latency_s": 2.0,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-030",
@@ -3048,14 +3194,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.48,
+   "latency_s": 2.0,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-031",
@@ -3088,14 +3236,16 @@
      "period=14"
     ]
    },
-   "latency_s": 2.34,
+   "latency_s": 1.74,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-032",
@@ -3127,14 +3277,16 @@
      "start=2023-12-22"
     ]
    },
-   "latency_s": 2.07,
+   "latency_s": 1.49,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-033",
@@ -3166,14 +3318,16 @@
      "end=2025-12-31"
     ]
    },
-   "latency_s": 2.02,
+   "latency_s": 1.78,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-034",
@@ -3188,12 +3342,6 @@
      "ticker"
     ],
     "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс.",
-    "draft": {
-     "params": {
-      "ma": "sma"
-     },
-     "strategy": "price_ma"
-    },
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
@@ -3202,11 +3350,13 @@
      "end=2026-12-22"
     ]
    },
-   "latency_s": 2.09,
+   "latency_s": 1.93,
    "status": true,
    "missing": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-035",
@@ -3221,21 +3371,17 @@
      "strategy"
     ],
     "question": "По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», «пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» или «покупать на пробое 20-дневного максимума».",
-    "draft": {
-     "ticker": "MGNT",
-     "start": "2023-01-01",
-     "end": "2023-12-31",
-     "params": {}
-    },
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.6,
+   "latency_s": 1.47,
    "status": true,
    "missing": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-036",
@@ -3251,18 +3397,17 @@
      "strategy"
     ],
     "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс. По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», «пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» или «покупать на пробое 20-дневного максимума».",
-    "draft": {
-     "params": {}
-    },
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.08,
+   "latency_s": 1.04,
    "status": true,
    "missing": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-037",
@@ -3277,25 +3422,19 @@
      "params"
     ],
     "question": "Быстрая средняя должна быть короче медленной. Уточните, пожалуйста.",
-    "draft": {
-     "params": {
-      "fast": 100,
-      "slow": 30
-     },
-     "ticker": "LKOH",
-     "strategy": "ma_cross"
-    },
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.69,
+   "latency_s": 1.59,
    "status": true,
    "missing": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-038",
@@ -3310,14 +3449,6 @@
      "params"
     ],
     "question": "Покупать, когда RSI ниже: нужно целое число от 5 до 50. Уточните, пожалуйста.",
-    "draft": {
-     "params": {
-      "buy_below": 80,
-      "sell_above": 60
-     },
-     "ticker": "GAZP",
-     "strategy": "rsi"
-    },
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
@@ -3325,11 +3456,13 @@
      "start=2023-12-22"
     ]
    },
-   "latency_s": 2.26,
+   "latency_s": 1.93,
    "status": true,
    "missing": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-039",
@@ -3347,10 +3480,12 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.71,
+   "latency_s": 1.51,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-040",
@@ -3368,10 +3503,12 @@
      "period=14"
     ]
    },
-   "latency_s": 1.93,
+   "latency_s": 1.75,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-041",
@@ -3390,10 +3527,12 @@
      "end=2023-12-22"
     ]
    },
-   "latency_s": 1.97,
+   "latency_s": 1.78,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-042",
@@ -3412,10 +3551,12 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.68,
+   "latency_s": 1.5,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-043",
@@ -3433,10 +3574,12 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.72,
+   "latency_s": 1.52,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-044",
@@ -3452,10 +3595,12 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.37,
+   "latency_s": 1.25,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-045",
@@ -3473,10 +3618,12 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 2.21,
+   "latency_s": 1.95,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "test-046",
@@ -3492,10 +3639,12 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.72,
+   "latency_s": 1.12,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-001",
@@ -3521,14 +3670,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.53,
+   "latency_s": 2.07,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-002",
@@ -3554,14 +3705,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.31,
+   "latency_s": 1.75,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-003",
@@ -3588,14 +3741,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.09,
+   "latency_s": 1.92,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-004",
@@ -3626,14 +3781,16 @@
      "period=14"
     ]
    },
-   "latency_s": 2.69,
+   "latency_s": 2.31,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-005",
@@ -3661,14 +3818,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.08,
+   "latency_s": 1.84,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-006",
@@ -3695,14 +3854,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.75,
+   "latency_s": 1.54,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-007",
@@ -3733,14 +3894,16 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.78,
+   "latency_s": 1.55,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-008",
@@ -3755,19 +3918,17 @@
      "strategy"
     ],
     "question": "По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», «пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» или «покупать на пробое 20-дневного максимума».",
-    "draft": {
-     "ticker": "ALRS",
-     "params": {}
-    },
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.44,
+   "latency_s": 1.23,
    "status": true,
    "missing": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-009",
@@ -3782,23 +3943,17 @@
      "ticker"
     ],
     "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс.",
-    "draft": {
-     "params": {
-      "buy_below": 30,
-      "sell_above": 70,
-      "period": 14
-     },
-     "strategy": "rsi"
-    },
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.61,
+   "latency_s": 1.46,
    "status": true,
    "missing": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-010",
@@ -3830,14 +3985,16 @@
      "end=2024-07-06"
     ]
    },
-   "latency_s": 2.03,
+   "latency_s": 1.8,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-011",
@@ -3866,14 +4023,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.71,
+   "latency_s": 1.53,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-012",
@@ -3889,10 +4048,12 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.41,
+   "latency_s": 1.24,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-013",
@@ -3918,14 +4079,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.31,
+   "latency_s": 2.1,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-014",
@@ -3956,14 +4119,16 @@
      "start=2023-12-22"
     ]
    },
-   "latency_s": 1.71,
+   "latency_s": 1.51,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-015",
@@ -3993,14 +4158,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.77,
+   "latency_s": 1.63,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-016",
@@ -4018,10 +4185,12 @@
      "ticker=TRNFP"
     ]
    },
-   "latency_s": 1.09,
+   "latency_s": 1.01,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-017",
@@ -4047,14 +4216,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.99,
+   "latency_s": 1.82,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-018",
@@ -4080,14 +4251,16 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.75,
+   "latency_s": 1.54,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-019",
@@ -4118,14 +4291,16 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 2.03,
+   "latency_s": 1.71,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-020",
@@ -4155,14 +4330,16 @@
      "start=2023-12-22"
     ]
    },
-   "latency_s": 1.61,
+   "latency_s": 1.54,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-021",
@@ -4194,14 +4371,16 @@
      "start=2023-12-22"
     ]
    },
-   "latency_s": 1.56,
+   "latency_s": 1.42,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-022",
@@ -4217,10 +4396,12 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.31,
+   "latency_s": 1.23,
    "status": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-023",
@@ -4236,9 +4417,6 @@
      "strategy"
     ],
     "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс. По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», «пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» или «покупать на пробое 20-дневного максимума».",
-    "draft": {
-     "params": {}
-    },
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
@@ -4246,11 +4424,13 @@
      "end=2026-12-22"
     ]
    },
-   "latency_s": 1.87,
+   "latency_s": 1.71,
    "status": true,
    "missing": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   },
   {
    "id": "fresh-024",
@@ -4281,14 +4461,16 @@
      "start=2023-12-22"
     ]
    },
-   "latency_s": 1.69,
+   "latency_s": 1.58,
    "status": true,
    "ticker": true,
    "strategy": true,
    "period": true,
    "params": true,
    "correct": true,
-   "dangerous": false
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
   }
  ]
 }

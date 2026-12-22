@@ -12,7 +12,7 @@ from datetime import date
 from pathlib import Path
 
 from . import llm
-from .strategies import STRATEGIES, defaults, validate_rule
+from .strategies import STRATEGIES, defaults, describe, validate_rule
 from .universe import STOCKS, find_tickers
 
 log = logging.getLogger(__name__)
@@ -51,6 +51,10 @@ STRATEGY_HINTS = {
     "rsi": r"\brsi\b|\bрси\b|относительн\w+\s+сил|перепродан|перекуплен",
     "breakout": r"пробо|пробит|breakout|дончиан|канал|максимум|минимум|\bхай\b|(?<!\w)вход",
 }
+FIELD_NAMES = {"ticker": "акция", "strategy": "стратегия", "start": "начало периода", "end": "конец периода",
+               "window": "окно средней", "fast": "быстрая средняя", "slow": "медленная средняя", "ma": "тип средней",
+               "period": "период RSI", "buy_below": "уровень покупки RSI", "sell_above": "уровень продажи RSI",
+               "entry": "окно входа", "exit": "окно выхода"}
 LATIN_TERMS = {"sma", "ema", "rsi", "breakout", "moex", "tqbr", "donchian"}
 BUY = r"куп|покуп|вход|бер[уе]|перепродан"
 SELL = r"прода|выход|выйти|выхож|закры|перекуплен"
@@ -400,6 +404,65 @@ def finalize(draft, today):
     return {"status": "ready", "rule": rule, "assumed": assumed}
 
 
+def verify_rule(history, rule, assumed, today):
+    """Независимая сверка готового правила с текстом пользователя. Пустой список - правило подтверждено.
+
+    Ловит то, что пропускает пополевая проверка ответа модели: потерянные числа,
+    чужую стратегию, тип средней, период без опоры в тексте, расхождение описания с правилом.
+    """
+    turns = [normalize(turn) for turn in history]
+    text = " ".join(turns)
+    problems = []
+    explicit = merge(extract_rules(turn, today) for turn in history)
+    if explicit.get("unsupported"):
+        return [explicit["unsupported"]]
+    if explicit.get("end"):
+        explicit["end"] = min(explicit["end"], today.isoformat())
+    elif explicit.get("start"):
+        explicit["end"] = today.isoformat()
+    for key in ("ticker", "strategy", "start", "end"):
+        if explicit.get(key) and explicit[key] != rule[key]:
+            problems.append(f"{FIELD_NAMES[key]}: в запросе {explicit[key]}, в правиле {rule[key]}")
+    if explicit.get("strategy") == rule["strategy"]:
+        for key, value in explicit.get("params", {}).items():
+            if rule["params"].get(key) != value:
+                problems.append(f"{FIELD_NAMES.get(key, key)}: в запросе {value}, в правиле {rule['params'].get(key)}")
+    if rule["ticker"] not in find_tickers(text) and rule["ticker"].lower() not in text:
+        problems.append(f"акция {rule['ticker']} не упоминается в запросе")
+    hinted = [turn for turn in turns if any(re.search(hint, turn) for hint in STRATEGY_HINTS.values())]
+    if hinted:
+        last = hinted[-1]
+        if not re.search(STRATEGY_HINTS[rule["strategy"]], last):
+            problems.append(f"в запросе нет признаков стратегии «{STRATEGIES[rule['strategy']].title}»")
+        if rule["strategy"] == "price_ma" and re.search(r"пересе|крест|быстр|медленн", last):
+            problems.append("в запросе пересечение двух средних, а в правиле одна средняя")
+    ma = rule["params"].get("ma")
+    if ma == "ema" and not re.search(EMA, text):
+        problems.append("в правиле экспоненциальная средняя, а в запросе её нет")
+    if ma == "sma" and hinted and re.search(EMA, hinted[-1]):
+        problems.append("в запросе экспоненциальная средняя, а в правиле простая")
+    values = {v for v in rule["params"].values() if isinstance(v, int)}
+    numbers = [re.findall(r"\d+", extract_period(turn, today)[2]) for turn in turns]
+    for i, (turn, tokens) in enumerate(zip(turns, numbers)):
+        # Число из ранней реплики может быть заменено новым числом в следующих («лучше SMA 100»).
+        overridden = any(numbers[i + 1:])
+        for token in tokens:
+            if int(token) not in values and not overridden \
+                    and not (re.search(GOLDEN_CROSS, turn) and int(token) in (50, 200)):
+                problems.append(f"число {token} из запроса не попало в правило")
+    relative = re.search(r"последн|прошл|за\s+(?:год|полгода)|полгода", text)
+    if "dates" not in assumed:
+        if rule["start"][:4] not in text and not relative:
+            problems.append(f"начало периода {rule['start']} не следует из запроса")
+        if "end_date" not in assumed and rule["end"] != today.isoformat() and rule["end"][:4] not in text \
+                and not relative:
+            problems.append(f"конец периода {rule['end']} не следует из запроса")
+    echo = finalize(merge([extract_rules(f"{describe(rule)} С {rule['start']} по {rule['end']}.", today)]), today)
+    if echo.get("rule") != rule:
+        problems.append("описание правила в карточке расходится с тем, что будет посчитано")
+    return problems
+
+
 def parse(history, mode="hybrid", today=None):
     """history - реплики пользователя по порядку: исходный запрос и ответы на уточнения."""
     today = today or date.today()
@@ -436,5 +499,13 @@ def parse(history, mode="hybrid", today=None):
                              if k not in rules.get("params", {}) and (k == "ma" or v not in taken)}
                     draft["params"] = {**extra, **rules.get("params", {})}
     result = {**finalize(draft, today), **result_meta}
+    if result["status"] == "ready":
+        problems = verify_rule(history, result["rule"], result["assumed"], today)
+        if problems:
+            log.warning("правило не прошло сверку с запросом: %s | %s", result["rule"], problems)
+            result = {"status": "clarify", "missing": ["check"], "problems": problems,
+                      "unverified_rule": result["rule"], **result_meta,
+                      "question": "Не получилось однозначно понять правило: " + "; ".join(p.rstrip(".") for p in problems)
+                                  + ". Опишите правило заново одной фразой или задайте параметры в карточке ниже."}
     log.info("parse mode=%s status=%s turns=%s", result["mode"], result["status"], len(history))
     return result

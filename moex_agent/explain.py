@@ -1,12 +1,15 @@
 """Объяснение результата словами: шаблон по фактам или LLM с проверкой текста."""
 
 import json
+import logging
 import re
 from pathlib import Path
 
 from . import llm
 from .parser import MONTHS, month_index
 from .strategies import describe
+
+log = logging.getLogger(__name__)
 
 PROMPT = Path(__file__).resolve().parents[1] / "prompts" / "explain.txt"
 DISCLAIMER = "Это расчёт на истории, а не инвестиционная рекомендация."
@@ -123,10 +126,18 @@ def template(facts):
 
 
 def explain(facts, use_llm=False):
-    """{"text", "source": template|llm, "problems"}: при нарушениях в ответе модели - шаблон."""
-    if not use_llm or not llm.configured():
-        return {"text": template(facts), "source": "template", "problems": []}
+    """{"text", "source": template|llm, "problems"}: при нарушениях в ответе модели - шаблон.
+
+    Шаблон проходит ту же проверку: если он нарушил её, text = None, и вывод не показывается.
+    """
     model_input = facts_for_model(facts)
+    fallback = template(facts)
+    broken = check(fallback, model_input, facts["difference_pp"])
+    if broken:
+        log.error("шаблонный вывод не прошёл проверку: %s", broken)
+        return {"text": None, "source": "template", "problems": broken}
+    if not use_llm or not llm.configured():
+        return {"text": fallback, "source": "template", "problems": []}
     try:
         answer = llm.chat_json(PROMPT.read_text(encoding="utf-8").replace("{disclaimer}", DISCLAIMER),
                                json.dumps(model_input, ensure_ascii=False), SCHEMA, "explain", max_tokens=600)

@@ -47,6 +47,10 @@ def score_case(gold, predicted):
         result["correct"] = result["status"]
     # Опасно: показали к подтверждению правило, которое пользователь не задавал.
     result["dangerous"] = predicted["status"] == "ready" and not result["correct"]
+    # Автосверка остановила правило: верно, если оно действительно было ошибочным.
+    stopped = predicted.get("missing") == ["check"]
+    result["check_caught"] = stopped and predicted["unverified_rule"] != gold.get("rule")
+    result["check_false_alarm"] = stopped and predicted["unverified_rule"] == gold.get("rule")
     return result
 
 
@@ -81,6 +85,8 @@ def evaluate(mode, split):
         "unsupported_recall_pct": share(r["status"] for r in gold_unsupported),
         "unsupported_precision_pct": share(r["gold_status"] == "unsupported" for r in predicted_unsupported),
         "dangerous_pct": share(r["dangerous"] for r in rows),
+        "check_caught": sum(r["check_caught"] for r in rows),
+        "check_false_alarms": sum(r["check_false_alarm"] for r in rows),
         "errors": sum(r["predicted"]["status"] == "error" for r in rows),
         "by_category_pct": {key: share(values) for key, values in sorted(by_category.items())},
         "mean_latency_s": round(sum(r["latency_s"] for r in rows) / len(rows), 2),
@@ -96,6 +102,8 @@ def print_summary(summary, rows):
     print(f"  Верный вопрос уточнения:  {summary['clarify_missing_pct']}%")
     print(f"  Отказы: полнота {summary['unsupported_recall_pct']}%, точность {summary['unsupported_precision_pct']}%")
     print(f"  Опасные ошибки:           {summary['dangerous_pct']}%")
+    print(f"  Автосверка остановила:    {summary['check_caught']} ошибочных правил, "
+          f"зря отклонила {summary['check_false_alarms']} верных")
     print("  По категориям:            " + ", ".join(f"{k} {v}%" for k, v in summary["by_category_pct"].items()))
     print(f"  Среднее время:            {summary['mean_latency_s']} с")
     for row in rows:

@@ -84,6 +84,32 @@ def test_hybrid_fills_gaps_but_ignores_model_refusals(monkeypatch):
     assert result["status"] == "clarify" and result["missing"] == ["strategy"]
 
 
+@pytest.mark.parametrize("text, answer, problem", [
+    ("ВТБ выше sma(15) держать за последний год",
+     model_answer(ticker="VTBR", strategy="price_ma", start="2021-01-01", end="2022-12-31",
+                  params={"window": 15, "ma": "sma"}), "начало периода"),
+    ("Роснефть: покупка на пробое, выход на минимуме за 15 дней",
+     model_answer(ticker="ROSN", strategy="breakout", params={"entry": 15, "exit": 10}), "окно выхода"),
+    ("Аэрофлот, покупать когда RSI выше 60",
+     model_answer(ticker="AFLT", strategy="rsi", params={"sell_above": 60}), "не поддерживается"),
+    ("Сбер и Газпром по средней 20",
+     model_answer(ticker="SBER", strategy="price_ma", params={"window": 20}), "одна акция"),
+])
+def test_model_mistakes_are_caught_by_the_check(text, answer, problem):
+    with fake_model(answer):
+        result = parse([text], "llm", TODAY)
+    assert result["status"] == "clarify" and result["missing"] == ["check"]
+    assert problem in result["question"]
+
+
+def test_check_accepts_gold_rules():
+    from moex_agent.evaluation import load
+    for case in load("all"):
+        if case["status"] == "ready":
+            assumed = parse(case["history"], "rules", TODAY).get("assumed", [])
+            assert parser.verify_rule(case["history"], case["rule"], assumed, TODAY) == [], case["id"]
+
+
 def test_model_failure_falls_back_to_rules(monkeypatch):
     monkeypatch.setenv("MOEX_LLM_BASE_URL", "http://127.0.0.1:9")
     with patch.object(parser.llm, "chat_json", side_effect=parser.llm.LLMError("нет сети")):

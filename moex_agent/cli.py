@@ -24,7 +24,7 @@ def main(argv=None):
         answer = input(result["question"] + "\n> ").strip()
         if not answer:
             return 1
-        history.append(answer)
+        history = [answer] if result["missing"] == ["check"] else history + [answer]
         result = parse(history, args.mode)
     if result["status"] != "ready":
         print(result["message"])
@@ -34,12 +34,26 @@ def main(argv=None):
     if not args.yes and input("Запустить? [Y/n] ").strip().lower() not in ("", "y", "д", "да"):
         return 1
     try:
-        facts = run(rule, with_news=not args.no_news)["facts"]
+        result = run(rule, with_news=not args.no_news)
     except DataError as exc:
         print(exc)
         return 1
+    verification, facts = result["verification"], result["facts"]
+    if verification["status"] != "passed":
+        print("Автопроверка расчёта не пройдена, отчёт не выводится:")
+        for check in verification["checks"]:
+            if not check["ok"]:
+                print(f"  {check['name']}: {check['detail']}")
+        return 2
+    for warning in verification["warnings"]:
+        print(f"Необычные данные: {warning}")
+    out = explain.explain(facts)
+    if out["text"] is None:
+        print("Вывод не прошёл автопроверку текста: " + "; ".join(out["problems"]))
+        return 2
+    print(f"Автопроверка пройдена: {len(verification['checks'])} независимых сверок.")
     print()
-    print(explain.template(facts))
+    print(out["text"])
     for move in facts["moves"]:
         for item in move.get("news") or []:
             print(f"  {move['date']}: {item['title']} ({item['source']})")

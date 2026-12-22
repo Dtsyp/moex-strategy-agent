@@ -1,7 +1,7 @@
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from moex_agent import news
+from moex_agent import news, workflow
 
 
 @pytest.fixture
@@ -27,6 +27,18 @@ def test_clarification_then_full_report(app):
     labels = [metric.label for metric in app.metric]
     assert "Доходность стратегии" in labels and "Худшая просадка" in labels
     assert any("Вывод словами" in block.value for block in app.markdown)
+    assert any("Автопроверка расчёта пройдена" in block.label for block in app.expander)
+
+
+def test_failed_verification_hides_the_report(app, monkeypatch):
+    failed = {"status": "failed", "warnings": [],
+              "checks": [{"name": "бэктест стратегии", "ok": False, "detail": "капитал не совпал"}]}
+    monkeypatch.setattr(workflow, "verify", lambda *args: failed)
+    app.text_area(key="request").input("Татнефть, цена выше SMA 33, с 2022 по 2023 год")
+    click(app, "Разобрать")
+    click(app, "Запустить проверку")
+    assert "Автопроверка расчёта не пройдена" in app.error[0].value and "капитал не совпал" in app.error[0].value
+    assert not app.metric and not any("Вывод словами" in block.value for block in app.markdown)
 
 
 def test_defaults_are_shown_and_bad_params_block_the_run(app):

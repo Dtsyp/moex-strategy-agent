@@ -57,7 +57,9 @@ def on_submit_request():
 def on_answer():
     text = st.session_state.answer.strip()
     if text:
-        handle_parse(st.session_state.history + [text])
+        # После проваленной сверки противоречие сидит в прежних репликах, поэтому ответ - новый запрос.
+        restart = st.session_state.parsed.get("missing") == ["check"]
+        handle_parse([text] if restart else st.session_state.history + [text])
         st.session_state.answer = ""
 
 
@@ -361,6 +363,9 @@ def explanation_block(facts):
     use_llm = bool(st.session_state.get("llm_explain")) and llm.configured()
     with st.spinner("Модель пишет пересказ..." if use_llm else "Собираю вывод..."):
         out = explain_cached(facts, use_llm)
+    if out["text"] is None:
+        st.error("Вывод словами не прошёл автопроверку и не показывается: " + "; ".join(out["problems"]))
+        return
     st.markdown(out["text"])
     if out["source"] == "llm":
         st.caption("Пересказ модели прошёл проверку: все числа и даты взяты из отчёта, нет причинных формулировок и советов.")
@@ -387,6 +392,23 @@ def assumptions(run):
             "- Индикаторы считаются с запасом истории до начала периода, чтобы сигнал был с первого дня.")
 
 
+def verification_block(verification):
+    """Итог автопроверки. False - расчёт не подтверждён, отчёт показывать нельзя."""
+    checks = verification["checks"]
+    if verification["status"] != "passed":
+        st.error("Автопроверка расчёта не пройдена, поэтому отчёт не показывается. Подробности записаны в "
+                 "logs/app.log.\n\n" + "\n".join(f"- **{c['name']}**: {c['detail']}" for c in checks if not c["ok"]))
+        return False
+    for warning in verification["warnings"]:
+        st.warning(f"Необычные данные: {warning}. Проверьте, не было ли в этот день события с акцией.")
+    with st.expander(f"Автопроверка расчёта пройдена ({len(checks)} из {len(checks)})"):
+        st.markdown(
+            "Каждый запуск пересчитывается вторым, независимым способом на pandas: другие формулы, "
+            "тот же результат с точностью до 1e-9. Если хоть что-то расходится, отчёт не показывается.\n\n"
+            + "\n".join(f"- ✓ {c['name']}" for c in checks))
+    return True
+
+
 def results(fee, slippage, cash, rule):
     st.subheader("3. Результат")
     if st.button("Запустить проверку", type="primary", disabled=rule is None):
@@ -403,6 +425,8 @@ def results(fee, slippage, cash, rule):
     facts = run["facts"]
     if rule and run["rule"] != validate_rule(rule):
         st.info("Параметры в карточке изменились. Нажмите «Запустить проверку», чтобы пересчитать.")
+    if not verification_block(run["verification"]):
+        return
     st.markdown(f"**{describe(run['rule'])}** Период {facts['first_session']} - {facts['last_session']}, "
                 f"{facts['sessions']} торговых дней.")
     metrics_block(facts)
