@@ -1,414 +1,429 @@
-"""Streamlit interface to the same parsing and confirmation boundary as the CLI."""
-import json
-import os
-from pathlib import Path
+"""Streamlit-интерфейс: фраза -> правило на подтверждение -> бэктест -> отчёт."""
+
+from datetime import date
 
 import altair as alt
 import pandas as pd
 import streamlit as st
 
+from moex_agent import explain, llm, logs, workflow
+from moex_agent.data import HISTORY_START, DataError
+from moex_agent.engine import Costs
 from moex_agent.parser import parse
-from moex_agent.report_facts import DISCLAIMER
-from moex_agent.workflow import make_proposal, simulate
+from moex_agent.strategies import STRATEGIES, defaults, describe, validate_rule
+from moex_agent.universe import STOCKS, name
 
-ROOT = Path(__file__).parent
-st.set_page_config(page_title="MOEX · Проверка стратегии", layout="wide")
-state = st.session_state
-# Без локальной модели по умолчанию показываем запись: так проходит весь путь до отчёта.
-MODES = {"replay": "Запись вызова LLM", "template": "Шаблон", "live": "Новый вызов LLM"}
-HAS_LLM = bool(os.environ.get("MOEX_LLM_BASE_URL", "").strip())
-COSTS = "Начальный капитал 100 000 ₽ · комиссия 0,05% с каждой стороны · проскальзывание 0,10% · без дивидендов"
-EXAMPLES = {}
-for symbol in ["SBER", "GAZP"]:
-    path = ROOT / "examples" / f"demo-{symbol.lower()}.json"
-    if path.exists():
-        EXAMPLES[symbol] = json.loads(path.read_text(encoding="utf-8"))["history"]
-    else:
-        EXAMPLES[symbol] = [f"С 1 февраля по 31 марта 2024 держать {symbol}, пока закрытие выше SMA(5), иначе деньги."]
+st.set_page_config(page_title="Проверка торговых правил на акциях Мосбиржи", layout="wide")
+logs.setup()
+
+ASSUMED_LABELS = {"dates": "период: последние 3 года", "end_date": "конец периода: сегодня"}
+PARSE_MODES = {"hybrid": "Правила + модель", "rules": "Только правила", "llm": "Только модель"}
+GREEN, RED, GREY = "#2e7d32", "#c62828", "#9e9e9e"
 
 
-def clear_decision():
-    for key in ("parsed", "proposal", "outcome", "error"):
-        state.pop(key, None)
+def fmt(value, digits=1, sign=False, suffix="%"):
+    if value is None:
+        return "-"
+    text = f"{value:+.{digits}f}" if sign else f"{value:.{digits}f}"
+    return text.replace(".", ",") + suffix
 
 
-def reset():
-    clear_decision()
-    state.history = []
-    state.reply = ""
-    for key in ("editor_symbol", "editor_window"):
-        state.pop(key, None)
+def set_form(rule, assumed=()):
+    """Заполнить карточку подтверждения правилом из разбора."""
+    st.session_state.f_ticker = rule["ticker"]
+    st.session_state.f_strategy = rule["strategy"]
+    st.session_state.f_start = date.fromisoformat(rule["start"])
+    st.session_state.f_end = date.fromisoformat(rule["end"])
+    for key, value in rule["params"].items():
+        st.session_state[f"p_{rule['strategy']}_{key}"] = value
+    st.session_state.assumed = list(assumed)
 
 
-def choose():
-    reset()
-    state.source = EXAMPLES[state.example][0]
+def handle_parse(history):
+    result = parse(history, st.session_state.get("parse_mode", "hybrid"))
+    st.session_state.history = history
+    st.session_state.parsed = result
+    if result["status"] == "ready":
+        set_form(result["rule"], result["assumed"])
+        st.session_state.result = None
 
 
-def run_recorded_demo():
-    """Пройти сохранённый двухходовый диалог. Вызывать только через on_click."""
-    symbol = state.get("example", "SBER")
-    if symbol not in EXAMPLES:
-        symbol = "SBER"
-    history = list(EXAMPLES[symbol])
-    reset()
-    # Callback выполняется до виджетов, поэтому ключи mode/example/source можно задать.
-    state.mode = "replay"
-    state.example = symbol
-    state.source = history[0]
-    interpret(history)
+def on_submit_request():
+    text = st.session_state.request.strip()
+    if text:
+        handle_parse([text])
 
 
-def use_recorded_reply():
-    history = EXAMPLES.get(state.get("example", "SBER"), [])
-    if len(state.history) < len(history):
-        interpret([*state.history, history[len(state.history)]])
-        state.reply = ""
+def on_answer():
+    text = st.session_state.answer.strip()
+    if text:
+        handle_parse(st.session_state.history + [text])
+        st.session_state.answer = ""
 
 
-def interpret(history, revision=None):
-    clear_decision()
-    state.history = list(history)
-    try:
-        parsed = parse(history, state.mode)
-        state.parsed = parsed
-        if parsed["status"] == "ready":
-            state.proposal = make_proposal(history, state.mode, parsed, revision=revision)
-    except (ValueError, OSError, RuntimeError, KeyError) as exc:
-        state.error = str(exc)
+def on_example(kind):
+    st.session_state.request = STRATEGIES[kind].example
+    on_submit_request()
 
 
-def submit_reply():
-    value = state.reply
-    if value.strip():
-        interpret([*state.history, value])
-    state.reply = ""
+def form_rule():
+    kind = st.session_state.f_strategy
+    params = {key: st.session_state[f"p_{kind}_{key}"] for key in defaults(kind)}
+    return {"ticker": st.session_state.f_ticker, "start": st.session_state.f_start.isoformat(),
+            "end": st.session_state.f_end.isoformat(), "strategy": kind, "params": params}
 
 
-def canonical_rule(symbol, window):
-    return f"За февраль и март 2024 держи {symbol}, пока закрытие выше SMA({window}), иначе деньги."
+@st.cache_data(show_spinner=False, max_entries=32)
+def run_backtest(rule, fee, slippage, cash):
+    return workflow.run(rule, Costs(cash=cash, fee=fee, slippage=slippage))
 
 
-def use_explicit_rule():
-    symbol, window = state.editor_symbol, state.editor_window
-    if symbol not in scope["symbols"] or window not in scope["windows"]:
+@st.cache_data(show_spinner=False, max_entries=32)
+def explain_cached(facts, use_llm):
+    return explain.explain(facts, use_llm)
+
+
+def init_state():
+    if "f_ticker" in st.session_state:
         return
-    revision = {"from_mode": state.mode, "from_history": list(state.history),
-                "from_question": state.parsed["question"], "user_selected": {"symbol": symbol, "window": window}}
-    reset()
-    state.source = canonical_rule(symbol, window)
-    state.mode = "template"
-    state.example = symbol
-    interpret([state.source], revision=revision)
+    today = date.today()
+    set_form({"ticker": "SBER", "strategy": "price_ma", "start": date(today.year - 3, today.month, 1).isoformat(),
+              "end": today.isoformat(), "params": defaults("price_ma")})
+    for kind in STRATEGIES:
+        for key, value in defaults(kind).items():
+            st.session_state.setdefault(f"p_{kind}_{key}", value)
+    st.session_state.update(history=[], parsed=None, result=None, request="", answer="")
 
 
-def readable(day):
-    if day == "initial":
-        return "до первой сессии"
-    return day or "-"
-
-
-def current_stage():
-    if state.get("outcome"):
-        return 4
-    if state.get("proposal"):
-        return 3
-    if state.get("parsed"):
-        status = state.parsed.get("status")
-        if status == "clarify":
-            return 2
-        if status in ("unsupported", "error", "abstain"):
-            return 1
-        return 3
-    if state.get("error"):
-        return 1
-    return 0
-
-
-def render_stages():
-    labels = ["Ввод правила", "Уточнение", "Подтверждение", "Расчёт и отчёт"]
-    stage = current_stage()
-    if state.get("parsed") and state.parsed.get("status") == "clarify":
-        active = 1
-    elif stage >= 4:
-        active = 3
-    elif stage >= 3:
-        active = 2
-    elif stage >= 1 and state.get("parsed"):
-        active = 0 if state.parsed.get("status") in ("unsupported", "error", "abstain") else 1
-    else:
-        active = 0
-    cols = st.columns(len(labels))
-    for index, (column, label) in enumerate(zip(cols, labels)):
-        marker = "●" if index == active else ("✓" if index < active else "○")
-        column.markdown(f"**{marker} {label}**" if index == active else f"{marker} {label}")
-
-
-def render_weak_spots(facts):
-    st.subheader("Где стратегия выглядела слабее")
-    if not facts["weak_spots"]:
-        st.info("Отдельных слабых окон по просадке и отставанию от удержания не выделено.")
-        return
-    rows = []
-    for spot in facts["weak_spots"]:
-        if spot["kind"] == "max_drawdown":
-            rows.append({
-                "Тип": "Просадка стратегии",
-                "Начало": spot["start"],
-                "Конец": spot["end"],
-                "Величина": f"{spot['drawdown_pct']:.3f}%",
-                "Восстановление": readable(spot.get("recovery_date")),
-            })
-        elif spot["kind"] == "lag_vs_buy_hold":
-            rows.append({
-                "Тип": "Отставание от удержания",
-                "Начало": spot["start"],
-                "Конец": spot["end"],
-                "Величина": f"+{spot['lag_growth_pp']:.3f} п.п.",
-                "Восстановление": f"к концу окна {_fmt_lag(spot['lag_at_end_pp'])} п.п.",
-            })
-    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
-
-
-def _fmt_lag(value):
-    return f"{value:.3f}".rstrip("0").rstrip(".")
-
-
-def render_large_moves(facts):
-    st.subheader("Крупные движения цены")
-    moves = facts.get("large_moves") or []
-    if not moves:
-        st.write("За период не найдено дневных движений от 3% по закрытию.")
-    else:
-        frame = pd.DataFrame([
-            {"Дата": item["date"], "Движение, %": item["move_pct"], "Закрытие": item["close"],
-             "Публикации": "нет данных" if not item.get("news") else len(item["news"])}
-            for item in moves
-        ])
-        st.dataframe(frame, hide_index=True, width="stretch")
-    st.caption(facts["news"]["note"])
-
-
-def render_explanation(report):
-    explanation = report.get("explanation") or {}
-    facts = report.get("report_facts") or {}
-    st.subheader("Объяснение")
-    if explanation.get("fallback"):
-        st.warning(
-            "Ответ модели не прошёл проверку на галлюцинации или недоступен. "
-            "Показан шаблонный текст только по фактам расчёта."
-        )
-        if attempt := explanation.get("llm_attempt"):
-            with st.expander("Почему отклонён ответ модели"):
-                st.json({
-                    "fallback_reason": explanation.get("fallback_reason"),
-                    "validation": attempt.get("validation"),
-                    "error": attempt.get("error"),
-                    "raw": attempt.get("raw"),
-                })
-    st.write(explanation.get("text") or "Текст объяснения недоступен.")
-    validation = explanation.get("validation") or {}
-    if validation and not validation.get("ok", True):
-        st.error("Проверка текста нашла числа или формулировки вне фактов расчёта.")
-        st.json(validation)
-    else:
-        st.caption(
-            f"Режим объяснения: {explanation.get('mode', '-')} · "
-            f"цифры только из report_facts · run_id {report.get('run_id', '-')}"
-        )
-    if facts:
-        with st.expander("Факты отчёта (JSON)"):
-            st.json(facts)
-
-
-def render_result(report):
-    st.warning(DISCLAIMER)
-    verification = report["verification"]
-    if verification["status"] != "passed":
-        st.error("Независимый расчёт выявил расхождение. Успешный отчёт не сформирован.")
-        st.json(verification)
-        if explanation := report.get("explanation"):
-            st.subheader("Что известно до устранения расхождения")
-            st.write(explanation.get("text", ""))
-        return
-
-    facts = report.get("report_facts")
-    st.header("Результат бэктеста")
-    st.caption(
-        f"{report['rule']['symbol']} · SMA({report['rule']['window']}) · "
-        f"режим разбора: {report.get('parse_mode', '-')} · независимая сверка пройдена · "
-        f"рыночные данные MOEX ISS"
-    )
-    series = []
-    stats = []
-    for key, title in (("strategy", "Стратегия"), ("buy_hold", "Купить и держать")):
-        leg = report[key]
-        stats.append({
-            "Портфель": title, "Доходность, %": round(leg["return_pct"], 3),
-            "Макс. просадка, %": round(leg["max_drawdown_pct"], 3),
-            "Годовая экстраполяция, %": round(leg["annualized_return_pct"], 2) if leg["annualized_return_pct"] is not None else None,
-            "Завершённые сделки": leg["closed_trades"], "Исполнения": len(leg["fills"]),
-            "Остаток, акций": round(leg["open_qty"], 6),
-        })
-        peak = 0.0
-        for index, point in enumerate(leg["equity"]):
-            peak = max(peak, point["equity"])
-            series.append({"Портфель": title, "Сессия": index, "Дата": readable(point["date"]),
-                           "Капитал, ₽": point["equity"], "Просадка, %": 100*(1-point["equity"]/peak)})
-    frame = pd.DataFrame(series)
-    for field in ("Капитал, ₽", "Просадка, %"):
-        chart = alt.Chart(frame).mark_line(strokeWidth=2.6).encode(
-            x=alt.X("Сессия:Q", title="Торговая сессия от начала периода"),
-            y=alt.Y(f"{field}:Q", scale=alt.Scale(zero=field == "Просадка, %")),
-            color=alt.Color("Портфель:N", scale=alt.Scale(domain=["Стратегия", "Купить и держать"],
-                                                         range=["#106457", "#ab5b23"])),
-            tooltip=["Дата:N", "Портфель:N", alt.Tooltip(f"{field}:Q", format=",.2f")],
-        ).properties(height=320 if field == "Капитал, ₽" else 280, title=field)
-        st.altair_chart(chart, width="stretch")
-    st.dataframe(pd.DataFrame(stats), hide_index=True, width="stretch")
-    for key, label in (("strategy", "Стратегия"), ("buy_hold", "Удержание")):
-        leg = report[key]
-        if leg["max_drawdown_pct"] > 0:
-            recovery = readable(leg["recovery_date"]) if leg["recovery_date"] else "до конца периода не достигнуто"
-            st.write(f"{label}. Максимальная просадка {leg['max_drawdown_pct']:.2f}%. "
-                     f"Пик {readable(leg['peak_date'])}, минимум {readable(leg['trough_date'])}, восстановление - {recovery}.")
-
-    if facts:
-        render_weak_spots(facts)
-        render_large_moves(facts)
-        render_explanation(report)
-    else:
-        st.info("Блок объяснения недоступен: в результате нет report_facts.")
-
-    with st.expander("Журнал исполнений и сверка"):
-        for key, label in (("strategy", "Стратегия"), ("buy_hold", "Купить и держать")):
-            st.write(label)
-            if report[key]["fills"]:
-                st.dataframe(pd.DataFrame(report[key]["fills"]), hide_index=True, width="stretch")
-            else:
-                st.write("Исполнений за период нет.")
-        st.json(report["verification"])
-        st.caption(f"SHA-256 среза {report['data_sha256']} · запуск {report['run_id']}")
-    st.caption(" ".join(report["limits"]))
-    st.warning(DISCLAIMER)
-    st.download_button("Скачать результат JSON", json.dumps(report, ensure_ascii=False, indent=2),
-                       file_name=f"{report['rule']['symbol']}-{report['run_id']}.json", mime="application/json")
-
-
-st.title("Проверка стратегии на Московской бирже")
-st.write("Опишите, когда держать акцию, а когда выходить в деньги. Перед расчётом вы увидите точное правило.")
-scope = json.loads((ROOT / "configs/scope.json").read_text(encoding="utf-8"))
-st.caption(f"TQBR · {', '.join(scope['symbols'])} · {scope['from']} - {scope['to']} · окна SMA {', '.join(map(str, scope['windows']))} сессий")
-st.caption(DISCLAIMER)
-render_stages()
-if "mode" not in state:
-    state.mode = "live" if HAS_LLM else "replay"
-left, right = st.columns(2)
-left.selectbox("Режим разбора", list(MODES), format_func=MODES.get, key="mode", on_change=reset)
-right.selectbox("Пример для бумаги", list(EXAMPLES), key="example", on_change=choose)
-if state.mode == "replay":
-    st.caption("Запись воспроизводит сохранённый ответ модели для точной фразы и истории диалога.")
-elif state.mode == "live":
-    if HAS_LLM:
-        st.caption("Новый запрос отправляется настроенной модели.")
-    else:
-        st.warning(
-            "Для «Новый вызов LLM» нужен MOEX_LLM_BASE_URL. "
-            "Сейчас выберите «Запись вызова LLM» или «Шаблон»."
-        )
-else:
-    st.caption("Фразу разбирает шаблон. Этот режим демонстрирует работу без модели.")
-if "source" not in state:
-    state.source = EXAMPLES[state.example][0]
-st.text_area("Торговое правило", key="source", height=95, on_change=reset)
-actions = st.columns(2)
-if actions[0].button("Разобрать правило", type="primary", disabled=not state.source.strip()):
-    interpret([state.source])
-actions[1].button(
-    "Пройти демо из записи",
-    help="Сброс и точный двухходовый диалог SBER/GAZP без ручных уточнений",
-    on_click=run_recorded_demo,
-)
-if user_error := state.get("error"):
-    st.error(user_error)
-    st.info("Проверьте формулировку, доступность данных или режим разбора, затем повторите шаг.")
-if parsed := state.get("parsed"):
-    status = parsed["status"]
-    if len(state.history) > 1:
-        st.caption("Уточнения пользователя · " + " / ".join(state.history[1:]))
-    if status == "clarify":
-        st.info(parsed["question"])
-        recorded_available = (
-            state.mode == "replay"
-            and len(EXAMPLES.get(state.example, [])) > len(state.history)
-        )
-        if recorded_available:
-            st.caption("Ответ из записи: " + EXAMPLES[state.example][len(state.history)])
-            st.button("Подставить ответ из записи", on_click=use_recorded_reply)
-        st.text_input("Ваш ответ", key="reply")
-        st.button("Отправить уточнение", on_click=submit_reply)
-        with st.expander("Задать правило явно"):
-            st.write("Здесь можно заменить исходный запрос поддерживаемым правилом. Выберите бумагу и окно SMA самостоятельно.")
-            col_a, col_b = st.columns(2)
-            symbol = col_a.selectbox("Бумага нового правила", scope["symbols"], index=None,
-                                     placeholder="Выберите бумагу", key="editor_symbol")
-            window = col_b.selectbox("Окно нового правила, сессий", scope["windows"], index=None,
-                                     placeholder="Выберите окно", key="editor_window")
-            if symbol and window:
-                st.write(canonical_rule(symbol, window))
-                st.caption("Исполнение на следующем открытии. " + COSTS)
-            st.button("Использовать это правило в шаблонном режиме", on_click=use_explicit_rule,
-                      disabled=not (symbol and window))
-    elif status in ("unsupported", "error", "abstain"):
-        reasons = {
-            "symbol": "Эта бумага отсутствует в проверенном срезе.",
-            "multiple_symbols": "Можно проверить одну бумагу за запуск.",
-            "period": "Доступен период с 1 февраля по 31 марта 2024 года.",
-            "window": "Для простой средней доступны окна 2, 5 и 10 сессий.",
-            "on_equal": "При равенстве прототип поддерживает выход в деньги.",
-            "short": "Короткие позиции выходят за область ЧП2.",
-            "short_and_rsi": "Короткие позиции и RSI выходят за область ЧП2.",
-            "indicator": "Поддерживается простая скользящая средняя по закрытиям.",
-            "crossing": "Прототип проверяет положение закрытия относительно SMA. События пересечения требуют другой стратегии.",
-            "condition": "Такое сочетание условий пока не поддерживается.",
-        }
-        reason = parsed.get("reason", "")
-        message = (parsed.get("question") or parsed.get("message") or parsed.get("error")
-                   or reasons.get(reason, reason) or "Разбор недоступен.")
-        st.warning(message)
-        if "MOEX_LLM_BASE_URL" in str(message) or parsed.get("error_type") == "not_configured":
-            st.info(
-                "Локальная модель не подключена. Нажмите «Пройти демо из записи» "
-                "или переключитесь на «Шаблон» с полным правилом SMA(5)."
-            )
-        elif "нет подходящей записи" in str(message):
-            st.info(
-                "В режиме записи история должна совпасть буквально. "
-                "После лишних уточнений запись не находится. Нажмите «Пройти демо из записи» "
-                "или выберите «Шаблон» и фразу с SMA(5)."
-            )
-            st.button("Сбросить и пройти демо из записи", on_click=run_recorded_demo)
+def sidebar():
+    with st.sidebar:
+        st.header("Настройки")
+        if llm.configured():
+            st.radio("Как разбирать фразу", list(PARSE_MODES), format_func=PARSE_MODES.get, key="parse_mode",
+                     help="Правила разбирают типовые формулировки без ошибок в цифрах. Модель понимает "
+                          "свободный текст, но её ответ сверяется с вашей фразой.")
+            st.toggle("Пересказ отчёта моделью", key="llm_explain",
+                      help="Модель пересказывает факты своими словами. Текст проверяется: числа и даты только "
+                           "из отчёта, без «из-за» и советов. При нарушении показывается шаблонный вывод.")
+            st.caption(f"Модель: {llm.model_name()}")
         else:
-            st.info("Расчёт не запускался. Измените правило или задайте поддерживаемый вариант в форме уточнения.")
-    elif proposal := state.get("proposal"):
-        rule = proposal["rule"]
-        st.subheader("Подтвердите правило")
-        if "user_revision" in proposal:
-            st.caption("Вы задали новое правило в форме уточнения. Показан разбор по шаблону.")
-        st.write(f"Держать {rule['symbol']}, пока закрытие строго выше простой средней за {rule['window']} сессий. "
-                 "При равенстве или ниже - деньги. Сделка на следующем открытии.")
-        st.caption(f"{rule['from']} - {rule['to']} · {COSTS}")
-        if st.button("Подтвердить и рассчитать", type="primary"):
-            state.pop("outcome", None)
-            try:
-                with st.status("Считаем стратегию и сверяем два движка…", expanded=True) as status_box:
-                    status_box.write("Проверка среза котировок")
-                    status_box.write("Основной расчёт и независимое удержание")
-                    state.outcome = simulate(proposal, proposal["confirmation_id"])
-                    status_box.write("Сборка фактов отчёта и объяснения")
-                    status_box.update(label="Готово", state="complete")
-            except (ValueError, OSError, RuntimeError, KeyError) as exc:
-                st.error(str(exc))
-                st.info("Подтверждение сброшено ошибкой. Исправьте условие и разберите правило снова.")
-        if outcome := state.get("outcome"):
-            render_result(outcome)
+            st.session_state.parse_mode = "rules"
+            st.caption("Модель не подключена: фраза разбирается правилами, вывод строится по шаблону. "
+                       "Как подключить - в README.")
+        st.subheader("Издержки")
+        fee = st.number_input("Комиссия брокера, %", 0.0, 1.0, 0.05, 0.01, format="%.2f") / 100
+        slippage = st.number_input("Проскальзывание, %", 0.0, 1.0, 0.1, 0.05, format="%.2f",
+                                   help="Насколько цена исполнения хуже цены открытия.") / 100
+        cash = st.number_input("Стартовый капитал, ₽", 10_000, 100_000_000, 100_000, 10_000)
+        with st.expander(f"Доступные акции ({len(STOCKS)})"):
+            st.markdown("\n".join(f"- **{ticker}** - {stock}" for ticker, (stock, _) in STOCKS.items()))
+    return fee, slippage, float(cash)
+
+
+def intro():
+    st.title("Проверка торгового правила на истории акций Мосбиржи")
+    st.markdown(
+        "Опишите правило обычными словами, например *«держи Сбер, пока цена выше 50-дневной средней»*. "
+        "Приложение переведёт фразу в точные параметры, покажет их для проверки, прогонит правило "
+        "на дневных ценах Мосбиржи и сравнит с простым удержанием той же акции.")
+    with st.expander("Зачем это нужно и как пользоваться результатом"):
+        st.markdown(
+            "Правило вроде «держать, пока цена выше средней» звучит разумно, но без проверки неясно, "
+            "помогало ли оно на самом деле. Отчёт отвечает на четыре вопроса:\n"
+            "1. **Обогнало ли правило простое удержание акции?** Если нет, проще было купить и держать.\n"
+            "2. **Какой ценой?** Просадка, время вне рынка, число ложных входов.\n"
+            "3. **Где правило было слабым?** Периоды, когда оно теряло или отставало, видно по датам.\n"
+            "4. **Что происходило в дни самых сильных движений?** Были ли вы в акции и какие новости "
+            "выходили рядом. Новости - контекст для своего анализа, а не объяснение причин.\n\n"
+            "Так можно быстро отсеять идеи, которые на истории не работали, и понять характер тех, что "
+            "работали. Прошлое не гарантирует будущего: это инструмент проверки идей, а не сигнал к сделке.")
+
+
+def strategy_cards():
+    st.subheader("1. Опишите правило")
+    st.caption("Сейчас поддерживаются четыре вида правил. Позиция всегда одна из двух: в акции или в деньгах.")
+    for column, (kind, spec) in zip(st.columns(len(STRATEGIES)), STRATEGIES.items()):
+        with column.container(border=True, height="stretch"):
+            st.markdown(f"**{spec.title}**")
+            st.caption(spec.idea)
+            st.button("Подставить пример", key=f"example_{kind}", on_click=on_example, args=(kind,),
+                      help=spec.example)
+
+
+def request_block():
+    st.text_area("Ваше правило", key="request", height=80,
+                 placeholder="Например: Лукойл, покупать когда RSI ниже 30, продавать выше 70, с 2022 по 2024 год")
+    st.button("Разобрать", type="primary", on_click=on_submit_request)
+    parsed = st.session_state.parsed
+    if not parsed:
+        return
+    if parsed.get("llm_error"):
+        st.caption(f"Модель не ответила, фраза разобрана правилами: {parsed['llm_error']}")
+    if parsed["status"] == "clarify":
+        st.info(parsed["question"])
+        st.text_input("Ответ", key="answer", on_change=on_answer,
+                      placeholder="Например: Сбербанк" if "ticker" in parsed["missing"] else "Например: RSI")
+    elif parsed["status"] == "unsupported":
+        st.warning(parsed["message"])
+    elif parsed["status"] == "error":
+        st.error(parsed["message"])
+    elif parsed["status"] == "ready":
+        st.success("Фраза разобрана. Проверьте параметры ниже: их можно поправить перед запуском.")
+    if parsed.get("rejected"):
+        st.caption("Не взяли из ответа модели, потому что этого нет в вашей фразе: " + ", ".join(parsed["rejected"]))
+
+
+def confirmation_card():
+    st.subheader("2. Проверьте правило")
+    with st.container(border=True):
+        left, middle, right, far = st.columns([2, 2, 1, 1])
+        left.selectbox("Акция", list(STOCKS), key="f_ticker", format_func=lambda t: f"{name(t)} ({t})")
+        middle.selectbox("Правило", list(STRATEGIES), key="f_strategy", format_func=lambda k: STRATEGIES[k].title)
+        right.date_input("С", key="f_start", min_value=HISTORY_START, max_value=date.today(), format="DD.MM.YYYY")
+        far.date_input("По", key="f_end", min_value=HISTORY_START, max_value=date.today(), format="DD.MM.YYYY")
+        kind = st.session_state.f_strategy
+        spec = STRATEGIES[kind]
+        columns = st.columns(4)
+        for column, (key, param) in zip(columns, spec.params.items()):
+            column.number_input(param.label, param.low, param.high, key=f"p_{kind}_{key}", step=1)
+        if kind in ("price_ma", "ma_cross"):
+            columns[len(spec.params)].radio(
+                "Тип средней", ["sma", "ema"], key=f"p_{kind}_ma", horizontal=True,
+                format_func={"sma": "простая (SMA)", "ema": "экспоненциальная (EMA)"}.get,
+                help="Простая средняя (SMA) одинаково учитывает все дни окна. Экспоненциальная (EMA) "
+                     "придаёт больший вес последним дням и быстрее реагирует на разворот.")
+        rule = form_rule()
+        try:
+            validate_rule(rule)
+        except ValueError as exc:
+            st.error(str(exc))
+            return None
+        st.markdown(f"**{describe(rule)}**")
+        assumed = [ASSUMED_LABELS.get(key) or f"{spec.params[key].label.lower()}: {spec.params[key].default}"
+                   for key in st.session_state.assumed if key in ASSUMED_LABELS or key in spec.params]
+        if assumed:
+            st.caption("В запросе этого не было, взято по умолчанию: " + "; ".join(assumed) + ".")
+        st.caption("Решение принимается по цене закрытия, сделка - на открытии следующего дня.")
+    return rule
+
+
+def metrics_block(facts):
+    s, b = facts["strategy"], facts["buy_hold"]
+    row = st.columns(4)
+    row[0].metric("Доходность стратегии", fmt(s["return_pct"], sign=True),
+                  delta=fmt(facts["difference_pp"], sign=True, suffix=" п.п. к удержанию"),
+                  help="Изменение капитала за период с учётом комиссий и проскальзывания.")
+    row[1].metric("Удержание акции", fmt(b["return_pct"], sign=True),
+                  help="Купить в первый день и держать до конца. Дивиденды не учитываются.")
+    row[2].metric("Худшая просадка", fmt(-s["max_drawdown_pct"]),
+                  delta=fmt(b["max_drawdown_pct"] - s["max_drawdown_pct"], sign=True, suffix=" п.п. к удержанию"),
+                  help="Самое большое падение капитала от пика до дна. У удержания: "
+                       f"{fmt(-b['max_drawdown_pct'])}.")
+    row[3].metric("Время в акции", fmt(s["exposure_pct"], 0),
+                  help="Доля торговых дней, когда стратегия держала акцию. Остальное время - в деньгах.")
+    row = st.columns(4)
+    row[0].metric("Сделок", s["trades"], help="Покупка и продажа считаются одной сделкой.")
+    row[1].metric("Прибыльных сделок", fmt(s["win_rate_pct"], 0), help="Доля закрытых сделок с плюсом.")
+    row[2].metric("Годовая доходность", fmt(s["cagr_pct"]), help="Среднегодовой темп роста (CAGR). Удержание: "
+                  f"{fmt(b['cagr_pct'])}. Не считается для периодов короче полугода.")
+    row[3].metric("Коэффициент Шарпа", fmt(s["sharpe"], 2, suffix=""),
+                  help="Доходность на единицу риска (волатильности), без учёта безрисковой ставки. "
+                       f"Больше - лучше. Удержание: {fmt(b['sharpe'], 2, suffix='')}.")
+
+
+def price_chart(run):
+    rule = run["rule"]
+    prices = pd.DataFrame(run["bars"])[["date", "close"]]
+    prices["date"] = pd.to_datetime(prices["date"])
+    base = alt.Chart(prices).encode(x=alt.X("date:T", title=None))
+    layers = []
+    holding = pd.DataFrame([{"start": t["entry_date"], "end": t["exit_date"] or run["bars"][-1]["date"]}
+                            for t in run["strategy"]["trades"]])
+    if not holding.empty:
+        layers.append(alt.Chart(holding).mark_rect(color=GREEN, opacity=0.08).encode(x="start:T", x2="end:T"))
+    layers.append(base.mark_line(color="#37474f", strokeWidth=1.2).encode(
+        y=alt.Y("close:Q", title="Цена, ₽", scale=alt.Scale(zero=False)),
+        tooltip=[alt.Tooltip("date:T", title="Дата"), alt.Tooltip("close:Q", title="Закрытие")]))
+    overlay = {k: v for k, v in run["indicators"].items() if not k.startswith("RSI")}
+    if overlay:
+        lines = pd.DataFrame({"date": prices["date"], **overlay}).melt("date", var_name="Линия", value_name="value")
+        layers.append(alt.Chart(lines.dropna()).mark_line(strokeWidth=1.2).encode(
+            x="date:T", y="value:Q", color=alt.Color("Линия:N", legend=alt.Legend(orient="top", title=None))))
+    fills = pd.DataFrame(run["strategy"]["fills"])
+    if not fills.empty:
+        fills["date"] = pd.to_datetime(fills["date"])
+        fills["Сделка"] = fills["side"].map({"buy": "покупка", "sell": "продажа"})
+        layers.append(alt.Chart(fills).mark_point(filled=True, size=90).encode(
+            x="date:T", y="price:Q",
+            shape=alt.Shape("Сделка:N", scale=alt.Scale(domain=["покупка", "продажа"],
+                                                        range=["triangle-up", "triangle-down"]), legend=None),
+            fill=alt.Fill("Сделка:N", scale=alt.Scale(domain=["покупка", "продажа"], range=[GREEN, RED]),
+                          legend=None),
+            tooltip=[alt.Tooltip("date:T", title="Дата"), "Сделка:N", alt.Tooltip("price:Q", title="Цена", format=".2f")]))
+    chart = alt.layer(*layers).properties(height=340, width="container")
+    if rule["strategy"] == "rsi":
+        p = rule["params"]
+        label, values = next(iter(run["indicators"].items()))
+        frame = pd.DataFrame({"date": prices["date"], "rsi": values}).dropna()
+        levels = pd.DataFrame({"level": [p["buy_below"], p["sell_above"]]})
+        rsi_chart = alt.layer(
+            alt.Chart(frame).mark_line(color="#6a1b9a", strokeWidth=1).encode(
+                x=alt.X("date:T", title=None), y=alt.Y("rsi:Q", title=label, scale=alt.Scale(domain=[0, 100]))),
+            alt.Chart(levels).mark_rule(strokeDash=[4, 4], color=GREY).encode(y="level:Q"),
+        ).properties(height=140, width="container")
+        chart = alt.vconcat(chart, rsi_chart).resolve_scale(x="shared")
+    st.altair_chart(chart, width="stretch")
+    st.caption("Зелёная заливка - дни, когда стратегия держала акцию. Треугольники - покупки и продажи.")
+
+
+def equity_chart(run, facts):
+    s = pd.DataFrame(run["strategy"]["equity"])[["date", "equity"]].assign(Кривая="Стратегия")
+    b = pd.DataFrame(run["buy_hold"]["equity"])[["date", "equity"]].assign(Кривая="Удержание акции")
+    frame = pd.concat([s, b])
+    frame["date"] = pd.to_datetime(frame["date"])
+    layers = []
+    windows = pd.DataFrame([{"start": w["start"], "end": w["end"], "Окно": title}
+                            for w, title in ((w, {"drawdown": "Худшая просадка", "lag": "Сильнее всего отставала"}
+                                              .get(w["kind"])) for w in facts["weak_spots"]) if title])
+    if not windows.empty:
+        layers.append(alt.Chart(windows).mark_rect(opacity=0.12).encode(
+            x="start:T", x2="end:T",
+            color=alt.Color("Окно:N", scale=alt.Scale(domain=["Худшая просадка", "Сильнее всего отставала"],
+                                                      range=[RED, "#ef6c00"]), legend=alt.Legend(orient="top"))))
+    layers.append(alt.Chart(frame).mark_line(strokeWidth=1.4).encode(
+        x=alt.X("date:T", title=None), y=alt.Y("equity:Q", title="Капитал, ₽", scale=alt.Scale(zero=False)),
+        color=alt.Color("Кривая:N", scale=alt.Scale(range=["#1565c0", GREY]), legend=alt.Legend(orient="top")),
+        tooltip=[alt.Tooltip("date:T", title="Дата"), "Кривая:N", alt.Tooltip("equity:Q", title="Капитал", format=",.0f")]))
+    st.altair_chart(alt.layer(*layers).resolve_scale(color="independent").properties(height=320),
+                    width="stretch")
+
+
+def trades_table(run):
+    trades = run["strategy"]["trades"]
+    if not trades:
+        st.write("Правило ни разу не открыло позицию за этот период.")
+        return
+    st.dataframe(pd.DataFrame([{
+        "Покупка": t["entry_date"], "Цена покупки": round(t["entry_price"], 2),
+        "Продажа": t["exit_date"] or "открыта", "Цена продажи": round(t["exit_price"], 2) if t["exit_price"] else None,
+        "Результат, %": round(t["return_pct"], 2)} for t in trades]), hide_index=True)
+
+
+def weak_spots(facts):
+    st.markdown("#### Где правило было слабым")
+    spots = facts["weak_spots"]
+    if not spots:
+        st.write("Заметных слабых мест не найдено.")
+        return
+    for column, spot in zip(st.columns(len(spots)), spots):
+        with column.container(border=True, height="stretch"):
+            if spot["kind"] == "drawdown":
+                st.markdown(f"**Худшая просадка: {fmt(-spot['depth_pct'])}**")
+                recovery = (f"Капитал вернулся к прежнему пику {spot['recovery']}." if spot["recovery"]
+                            else "До конца периода капитал к пику не вернулся.")
+                st.write(f"С {spot['start']} по {spot['end']}. {recovery}")
+                st.caption("Столько потерял бы тот, кто начал в худший момент. Проверьте, готовы ли вы это пережить.")
+            elif spot["kind"] == "lag":
+                st.markdown(f"**Отставание от удержания: {fmt(spot['growth_pp'], suffix=' п.п.')}**")
+                st.write(f"С {spot['start']} по {spot['end']} ({spot['sessions']} торговых дней) акция дала "
+                         f"{fmt(spot['buy_hold_pct'], sign=True)}, стратегия {fmt(spot['strategy_pct'], sign=True)}.")
+                st.caption("Обычно это рост, который правило пропустило, находясь в деньгах или войдя поздно.")
+            else:
+                st.markdown(f"**Пила: {spot['count']} быстрых убыточных сделок**")
+                st.write(f"Из {spot['closed']} закрытых сделок {spot['count']} закончились убытком быстрее чем за "
+                         f"{spot['sessions']} торговых дней, в сумме {fmt(spot['loss_pct'], sign=True)}.")
+                st.caption("Правило часто входит и сразу выходит на боковом рынке. Помогает окно подлиннее.")
+
+
+def moves_block(facts):
+    st.markdown("#### Крупные движения цены и новости рядом")
+    if not facts["moves"]:
+        st.write("Дней с движением сильнее обычного не было.")
+        return
+    st.caption(f"Самые сильные дневные изменения цены закрытия (не меньше {fmt(facts['move_threshold_pct'])}). "
+               "Рядом - заголовки за день до и после. Это контекст для вашего анализа: совпадение по времени "
+               "не означает, что новость стала причиной движения.")
+    for move in facts["moves"]:
+        position = "стратегия была в акции" if move["in_market"] else "стратегия была в деньгах"
+        effect = f", капитал стратегии {fmt(move['strategy_pct'], sign=True)}" if move["in_market"] and move["strategy_pct"] is not None else ""
+        icon = "🔺" if move["move_pct"] > 0 else "🔻"
+        with st.expander(f"{icon} {move['date']}: {fmt(move['move_pct'], sign=True)} - {position}{effect}"):
+            if move["news"] is None:
+                st.write("Новости не загрузились: нет доступа к Google News.")
+            elif not move["news"]:
+                st.write("Заголовков о компании или рынке рядом с этой датой не нашлось.")
+            for item in move["news"] or []:
+                st.markdown(f"- {item['date']} · [{item['title']}]({item['link']}) · *{item['source']}*")
+
+
+def explanation_block(facts):
+    st.markdown("#### Вывод словами")
+    use_llm = bool(st.session_state.get("llm_explain")) and llm.configured()
+    with st.spinner("Модель пишет пересказ..." if use_llm else "Собираю вывод..."):
+        out = explain_cached(facts, use_llm)
+    st.markdown(out["text"])
+    if out["source"] == "llm":
+        st.caption("Пересказ модели прошёл проверку: все числа и даты взяты из отчёта, нет причинных формулировок и советов.")
+    elif use_llm:
+        with st.expander("Пересказ модели не прошёл проверку, показан шаблонный вывод"):
+            st.markdown("\n".join(f"- {problem}" for problem in out["problems"]))
+            if out.get("rejected"):
+                st.caption("Отклонённый текст:")
+                st.text(out["rejected"])
+
+
+def assumptions(run):
+    costs = run["costs"]
+    with st.expander("Как считается и чего расчёт не учитывает"):
+        st.markdown(
+            "- Данные: дневные свечи режима TQBR с Мосбиржи (ISS), цены приведены к сплитам.\n"
+            "- Решение принимается после закрытия дня, сделка исполняется на открытии следующего, "
+            "поэтому правило не подглядывает в будущее.\n"
+            f"- Комиссия {fmt(costs.fee * 100, 2)} и проскальзывание {fmt(costs.slippage * 100, 2)} на каждую сделку. "
+            "Налоги не учитываются.\n"
+            "- Позиция - вся сумма в акции или вся в деньгах. Деньги вне акции не приносят процентов.\n"
+            "- Дивиденды не учитываются ни у стратегии, ни у удержания. Для бумаг с высокими дивидендами "
+            "удержание на деле выгоднее, чем в отчёте.\n"
+            "- Индикаторы считаются с запасом истории до начала периода, чтобы сигнал был с первого дня.")
+
+
+def results(fee, slippage, cash, rule):
+    st.subheader("3. Результат")
+    if st.button("Запустить проверку", type="primary", disabled=rule is None):
+        try:
+            with st.spinner("Загружаю цены и считаю..."):
+                st.session_state.result = run_backtest(rule, fee, slippage, cash)
+        except (DataError, ValueError) as exc:
+            st.session_state.result = None
+            st.error(str(exc))
+    run = st.session_state.result
+    if not run:
+        st.caption("Здесь появится отчёт после запуска.")
+        return
+    facts = run["facts"]
+    if rule and run["rule"] != validate_rule(rule):
+        st.info("Параметры в карточке изменились. Нажмите «Запустить проверку», чтобы пересчитать.")
+    st.markdown(f"**{describe(run['rule'])}** Период {facts['first_session']} - {facts['last_session']}, "
+                f"{facts['sessions']} торговых дней.")
+    metrics_block(facts)
+    price, capital, deals = st.tabs(["Цена и сигналы", "Капитал: стратегия и удержание", "Сделки"])
+    with price:
+        price_chart(run)
+    with capital:
+        equity_chart(run, facts)
+    with deals:
+        trades_table(run)
+    weak_spots(facts)
+    moves_block(facts)
+    explanation_block(facts)
+    assumptions(run)
+    st.caption(explain.DISCLAIMER)
+
+
+init_state()
+costs = sidebar()
+intro()
+strategy_cards()
+request_block()
+confirmed = confirmation_card()
+results(*costs, confirmed)

@@ -4,7 +4,6 @@ import argparse
 import csv
 import json
 import logging
-import math
 import ssl
 import time
 from datetime import date
@@ -20,8 +19,6 @@ CACHE = Path(__file__).resolve().parents[1] / "data" / "cache"
 HISTORY_START = date(2018, 1, 1)
 CANDLES = "https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/{ticker}/candles.json"
 COLUMNS = ("date", "open", "high", "low", "close", "volume")
-# Кратности сплитов и консолидаций, которые встречались на Мосбирже.
-SPLIT_FACTORS = (2, 3, 4, 5, 10, 20, 25, 50, 100, 1000, 5000)
 
 
 class DataError(ValueError):
@@ -86,7 +83,8 @@ def write_cache(ticker, rows):
     with temp.open("w", encoding="utf-8", newline="") as file:
         writer = csv.DictWriter(file, fieldnames=COLUMNS, lineterminator="\n")
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows({key: round(value, 6) if key != "date" else value for key, value in row.items()}
+                         for row in rows)
     temp.replace(_cache_path(ticker))
 
 
@@ -106,36 +104,11 @@ def update_cache(ticker, until=None):
     return rows
 
 
-def _split_factor(ratio):
-    """Кратность сплита, если скачок цены на открытии ей соответствует, иначе None."""
-    for factor in SPLIT_FACTORS:
-        for value in (factor, 1 / factor):
-            if abs(math.log(ratio / value)) < 0.15:
-                return value
-    return None
-
-
-def adjust_splits(rows):
-    """Пересчитать цены до сплита в масштаб последних цен. Возвращает (свечи, список сплитов)."""
-    rows = [dict(row) for row in rows]
-    splits = []
-    for i in range(len(rows) - 1, 0, -1):
-        ratio = rows[i - 1]["close"] / rows[i]["open"]
-        if not (ratio > 1.8 or ratio < 0.55):
-            continue
-        factor = _split_factor(ratio)
-        if factor is None:
-            continue
-        splits.append({"date": rows[i]["date"], "factor": factor})
-        for row in rows[:i]:
-            for key in ("open", "high", "low", "close"):
-                row[key] /= factor
-            row["volume"] *= factor
-    return rows, sorted(splits, key=lambda item: item["date"])
-
-
 def load_bars(ticker, start, end, warmup=0, refresh=True):
-    """Свечи с start по end плюс warmup сессий перед start для прогрева индикаторов."""
+    """Свечи с start по end плюс warmup сессий перед start для прогрева индикаторов.
+
+    ISS отдаёт свечи уже приведёнными к сплитам и консолидациям (VTBR, GMKN, TRNFP в 2024).
+    """
     rows = read_cache(ticker)
     if refresh and (not rows or rows[-1]["date"] < end):
         try:
@@ -146,18 +119,17 @@ def load_bars(ticker, start, end, warmup=0, refresh=True):
             log.warning("Использую кэш %s до %s: ISS недоступен", ticker, rows[-1]["date"])
     if not rows:
         raise DataError(f"Нет данных по {ticker}.")
-    rows, splits = adjust_splits(rows)
     first = next((i for i, row in enumerate(rows) if row["date"] >= start), None)
     if first is None or rows[first]["date"] > end:
         raise DataError(f"По {ticker} нет торгов в периоде {start} - {end}. "
                         f"Данные есть с {rows[0]['date']} по {rows[-1]['date']}.")
     if first < warmup:
-        raise DataError(f"Для {ticker} не хватает истории до {start}: нужно {warmup} сессий, "
-                        f"есть {first}. Данные есть с {rows[0]['date']}.")
+        raise DataError(f"Для {ticker} не хватает истории до {start}: индикатору нужно {warmup} сессий, "
+                        f"есть {first}. Самое раннее начало для этого правила - {rows[warmup]['date']}.")
     last = max(i for i, row in enumerate(rows) if row["date"] <= end)
     bars = rows[first - warmup:last + 1]
     return bars, {"ticker": ticker, "first_session": rows[first]["date"], "last_session": rows[last]["date"],
-                  "warmup": warmup, "splits": [s for s in splits if s["date"] <= rows[last]["date"]]}
+                  "warmup": warmup}
 
 
 def main():

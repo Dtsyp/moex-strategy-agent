@@ -1,0 +1,4164 @@
+{
+ "summary": {
+  "mode": "llm",
+  "split": "all",
+  "cases": 130,
+  "exact_match_pct": 57.7,
+  "status_accuracy_pct": 80.0,
+  "ready_fields_pct": {
+   "ticker": 88.4,
+   "strategy": 84.2,
+   "period": 67.4,
+   "params": 76.8
+  },
+  "clarify_missing_pct": 50.0,
+  "unsupported_recall_pct": 61.9,
+  "unsupported_precision_pct": 52.0,
+  "dangerous_pct": 26.9,
+  "errors": 0,
+  "by_category_pct": {
+   "breakout": 46.2,
+   "clarify": 50.0,
+   "ma_cross": 45.5,
+   "multi_turn": 58.3,
+   "price_ma": 76.7,
+   "rsi": 50.0,
+   "unsupported": 61.9
+  },
+  "mean_latency_s": 1.67
+ },
+ "cases": [
+  {
+   "id": "dev-001",
+   "category": "price_ma",
+   "history": [
+    "Держи Сбербанк, пока цена выше 50-дневной средней, иначе в деньги. С 2023 по 2024 год."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2023-01-01",
+     "end": "2024-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 50,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.96,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-002",
+   "category": "price_ma",
+   "history": [
+    "Сбер: цена выше SMA 20 - в акциях, ниже - в деньгах, за 2024 год"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2024-01-01",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 20,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "end_date"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "end=2025-12-31"
+    ]
+   },
+   "latency_s": 2.23,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": false,
+   "params": true,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "dev-003",
+   "category": "price_ma",
+   "history": [
+    "Проверь Газпром: держать, пока закрытие выше 200-дневной скользящей средней, 2019-2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "GAZP",
+     "start": "2019-01-01",
+     "end": "2024-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 200,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.27,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-004",
+   "category": "price_ma",
+   "history": [
+    "Лукойл, EMA 30, с 2022 года"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "LKOH",
+     "start": "2022-01-01",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 30,
+      "ma": "ema"
+     }
+    },
+    "assumed": [
+     "end_date"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.61,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-005",
+   "category": "price_ma",
+   "history": [
+    "Хочу держать Яндекс, когда он выше своей средней за 10 дней"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "YDEX",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 10,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22"
+    ]
+   },
+   "latency_s": 1.42,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-006",
+   "category": "price_ma",
+   "history": [
+    "Татнефть с 2021 года, цена выше пятидесятидневной средней"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "TATN",
+     "start": "2021-01-01",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 50,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "end_date"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.86,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-007",
+   "category": "price_ma",
+   "history": [
+    "Сбербанк с 1 марта 2023 по 31 мая 2024, EMA 20"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2023-03-01",
+     "end": "2024-05-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 20,
+      "ma": "ema"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.15,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-008",
+   "category": "price_ma",
+   "history": [
+    "Новатэк: если цена закрытия выше простой скользящей средней за 100 сессий - держу, иначе продаю. Последние 2 года."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "NVTK",
+     "start": "2023-01-01",
+     "end": "2025-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 100,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.24,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": false,
+   "params": true,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "dev-009",
+   "category": "price_ma",
+   "history": [
+    "ВТБ выше sma(15) держать за последний год"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "VTBR",
+     "start": "2021-01-01",
+     "end": "2022-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 15,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.83,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": false,
+   "params": true,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "dev-010",
+   "category": "price_ma",
+   "history": [
+    "Роснефть - пока выше скользящей средней, иначе кэш"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "ROSN",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 20,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates",
+     "window"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "ma=ema",
+     "start=2026-12-22"
+    ]
+   },
+   "latency_s": 1.52,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-011",
+   "category": "price_ma",
+   "history": [
+    "Магнит с марта 2022 по июнь 2023: держим, пока цена над 40-дневной средней"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MGNT",
+     "start": "2022-03-01",
+     "end": "2023-06-30",
+     "strategy": "price_ma",
+     "params": {
+      "window": 40,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.2,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-012",
+   "category": "price_ma",
+   "history": [
+    "МТС 2020-2022, экспоненциальная средняя 25 дней, держать пока цена выше"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MTSS",
+     "start": "2020-01-01",
+     "end": "2022-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 25,
+      "ma": "ema"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.08,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-013",
+   "category": "price_ma",
+   "history": [
+    "Полюс, sma 60, с 01.01.2021 по 31.12.2023"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "PLZL",
+     "start": "2021-01-01",
+     "end": "2023-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 60,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.92,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-014",
+   "category": "price_ma",
+   "history": [
+    "алроса пока цена выше средней 30 дней с 2020 по 2021"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "ALRS",
+     "start": "2020-01-01",
+     "end": "2021-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 30,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.02,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-015",
+   "category": "ma_cross",
+   "history": [
+    "Покупай Лукойл, когда 20-дневная средняя пересекает 50-дневную снизу вверх, продавай при обратном пересечении. 2022-2024."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "LKOH",
+     "start": "2022-01-01",
+     "end": "2024-12-31",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 20,
+      "slow": 50,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.05,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-016",
+   "category": "ma_cross",
+   "history": [
+    "золотой крест по Яндексу за 2023 год"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "YDEX",
+     "start": "2023-01-01",
+     "end": "2023-12-31",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 50,
+      "slow": 200,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.83,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-017",
+   "category": "ma_cross",
+   "history": [
+    "Магнит с марта 2022 по июнь 2023 пересечение sma 10 и sma 30"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MGNT",
+     "start": "2022-03-01",
+     "end": "2023-06-30",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 10,
+      "slow": 30,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.86,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-018",
+   "category": "ma_cross",
+   "history": [
+    "Северсталь, держать пока быстрая EMA 12 выше медленной EMA 26"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "CHMF",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 12,
+      "slow": 26,
+      "ma": "ema"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.7,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-019",
+   "category": "ma_cross",
+   "history": [
+    "НЛМК: SMA 5 выше SMA 20 - держим акции, иначе деньги, за 2024 год"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "NLMK",
+     "start": "2024-01-01",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 5,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "end_date"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.8,
+   "status": true,
+   "ticker": true,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "dev-020",
+   "category": "ma_cross",
+   "history": [
+    "Газпром нефть, пересечение быстрой и медленной средней, с 2021 года"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SIBN",
+     "start": "2021-01-01",
+     "end": "2026-12-22",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 20,
+      "slow": 50,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "end_date",
+     "fast",
+     "slow"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "fast=50",
+     "slow=200"
+    ]
+   },
+   "latency_s": 1.57,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-021",
+   "category": "ma_cross",
+   "history": [
+    "Мосбиржа: 50 и 200 дневные средние, держать пока 50 выше 200, последние три года"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MOEX",
+     "start": "2019-01-01",
+     "end": "2022-12-31",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 50,
+      "slow": 200,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.05,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": false,
+   "params": true,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "dev-022",
+   "category": "ma_cross",
+   "history": [
+    "Аэрофлот, пересечение средних 10 и 50 дней, 2023 год"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "params"
+    ],
+    "question": "Быстрая средняя должна быть короче медленной. Уточните, пожалуйста.",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.17,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "dev-023",
+   "category": "ma_cross",
+   "history": [
+    "ФосАгро сигнал: короткая средняя 15 выше длинной 45"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "PHOR",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 15,
+      "slow": 45,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2023-12-22"
+    ]
+   },
+   "latency_s": 1.48,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-024",
+   "category": "ma_cross",
+   "history": [
+    "Интер РАО, ema 9 и ema 21, с 2022 по 2025"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "IRAO",
+     "start": "2022-01-01",
+     "end": "2025-12-31",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 9,
+      "slow": 21,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.99,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": false,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "dev-025",
+   "category": "rsi",
+   "history": [
+    "Газпром: покупать, когда RSI(14) ниже 30, продавать, когда выше 70. За 2024 год."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "GAZP",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "rsi",
+     "params": {
+      "period": 14,
+      "buy_below": 30,
+      "sell_above": 70
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.24,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-026",
+   "category": "rsi",
+   "history": [
+    "RSI < 25 - покупка, > 75 - продажа, ВТБ за последние два года"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "VTBR",
+     "start": "2023-10-22",
+     "end": "2024-10-22",
+     "strategy": "rsi",
+     "params": {
+      "period": 14,
+      "buy_below": 25,
+      "sell_above": 75
+     }
+    },
+    "assumed": [
+     "period"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "period=14"
+    ]
+   },
+   "latency_s": 2.15,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": false,
+   "params": true,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "dev-027",
+   "category": "rsi",
+   "history": [
+    "Хочу проверить: беру Аэрофлот когда он перепродан, сбрасываю когда перекуплен, последние 3 года"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "unsupported",
+    "message": "перепроданности",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.05,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "dev-028",
+   "category": "rsi",
+   "history": [
+    "Сбер по RSI: вход ниже 20, выход выше 80, 2020-2025"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2020-01-01",
+     "end": "2025-12-31",
+     "strategy": "rsi",
+     "params": {
+      "period": 14,
+      "buy_below": 20,
+      "sell_above": 80
+     }
+    },
+    "assumed": [
+     "period"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "period=14"
+    ]
+   },
+   "latency_s": 2.2,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-029",
+   "category": "rsi",
+   "history": [
+    "Лукойл, RSI за 7 дней, покупать ниже 30 и продавать выше 60"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "LKOH",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "rsi",
+     "params": {
+      "period": 7,
+      "buy_below": 30,
+      "sell_above": 60
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.61,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-030",
+   "category": "rsi",
+   "history": [
+    "Норникель на перепроданности по RSI с 2021 года"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "GMKN",
+     "start": "2021-01-01",
+     "end": "2026-12-22",
+     "strategy": "rsi",
+     "params": {
+      "period": 14,
+      "buy_below": 30,
+      "sell_above": 70
+     }
+    },
+    "assumed": [
+     "end_date",
+     "period",
+     "buy_below",
+     "sell_above"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "period=14"
+    ]
+   },
+   "latency_s": 1.52,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-031",
+   "category": "rsi",
+   "history": [
+    "Русал: индекс относительной силы ниже 35 - покупаю, выше 65 - продаю"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "ticker"
+    ],
+    "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс.",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "ticker=TRNFP",
+     "period=14"
+    ]
+   },
+   "latency_s": 1.79,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "dev-032",
+   "category": "rsi",
+   "history": [
+    "Сургутнефтегаз RSI 21 покупка ниже 30 продажа выше 70 за 2023 год"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SNGS",
+     "start": "2023-01-01",
+     "end": "2023-12-31",
+     "strategy": "rsi",
+     "params": {
+      "period": 21,
+      "buy_below": 30,
+      "sell_above": 70
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.27,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-033",
+   "category": "rsi",
+   "history": [
+    "Транснефть, rsi(10) меньше 30 покупать, больше 70 продавать, за полгода"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "TRNFP",
+     "start": "2022-06-22",
+     "end": "2023-01-22",
+     "strategy": "rsi",
+     "params": {
+      "period": 10,
+      "buy_below": 30,
+      "sell_above": 70
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.2,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": false,
+   "params": true,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "dev-034",
+   "category": "breakout",
+   "history": [
+    "Норникель: входить на пробое 20-дневного максимума, выходить ниже 10-дневного минимума, 2021-2024."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "GMKN",
+     "start": "2021-01-01",
+     "end": "2024-12-31",
+     "strategy": "breakout",
+     "params": {
+      "entry": 20,
+      "exit": 10
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.98,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-035",
+   "category": "breakout",
+   "history": [
+    "Полюс, покупка на пробое максимума за 55 дней, продажа ниже минимума за 20 дней"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "PLZL",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "breakout",
+     "params": {
+      "entry": 55,
+      "exit": 20
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.51,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-036",
+   "category": "breakout",
+   "history": [
+    "Сбербанк, каналы Дончиана, с 2022 года"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "unsupported",
+    "message": "каналы Дончиана",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.27,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "dev-037",
+   "category": "breakout",
+   "history": [
+    "Татнефть: покупаю, когда цена пробивает максимум 30 дней, за 2024 год"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "TATN",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "breakout",
+     "params": {
+      "entry": 30,
+      "exit": 10
+     }
+    },
+    "assumed": [
+     "exit"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.98,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-038",
+   "category": "breakout",
+   "history": [
+    "Яндекс, пробой 20-дневного хая, выход на 5-дневном минимуме, последний год"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "YDEX",
+     "start": "2021-01-01",
+     "end": "2022-12-31",
+     "strategy": "breakout",
+     "params": {
+      "entry": 20,
+      "exit": 5
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.93,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": false,
+   "params": true,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "dev-039",
+   "category": "breakout",
+   "history": [
+    "ММК пробой максимума за 40 дней 2019-2021"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MAGN",
+     "start": "2019-01-01",
+     "end": "2021-12-31",
+     "strategy": "breakout",
+     "params": {
+      "entry": 40,
+      "exit": 10
+     }
+    },
+    "assumed": [
+     "exit"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.9,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-040",
+   "category": "multi_turn",
+   "history": [
+    "пока цена выше 20-дневной средней",
+    "Лукойл"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "LKOH",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 20,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22"
+    ]
+   },
+   "latency_s": 1.64,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-041",
+   "category": "multi_turn",
+   "history": [
+    "Проверь Сбербанк за 2024 год",
+    "RSI ниже 30 покупать, выше 70 продавать"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "rsi",
+     "params": {
+      "period": 14,
+      "buy_below": 30,
+      "sell_above": 70
+     }
+    },
+    "assumed": [
+     "period"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "period=14"
+    ]
+   },
+   "latency_s": 1.97,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-042",
+   "category": "multi_turn",
+   "history": [
+    "Хочу протестировать стратегию",
+    "Газпром",
+    "пересечение средних 20 и 50"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "unsupported",
+    "message": "шорт",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.36,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "dev-043",
+   "category": "multi_turn",
+   "history": [
+    "Сбер, цена выше SMA 50",
+    "лучше SMA 100"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 50,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22"
+    ]
+   },
+   "latency_s": 1.43,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": false,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "dev-044",
+   "category": "multi_turn",
+   "history": [
+    "пробой 20-дневного максимума с 2023 года",
+    "Норникель"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "GMKN",
+     "start": "2023-01-01",
+     "end": "2026-12-22",
+     "strategy": "breakout",
+     "params": {
+      "entry": 20,
+      "exit": 10
+     }
+    },
+    "assumed": [
+     "end_date",
+     "exit"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.64,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-045",
+   "category": "clarify",
+   "history": [
+    "Держать акции, пока цена выше SMA 200"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "ticker"
+    ],
+    "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс.",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22"
+    ]
+   },
+   "latency_s": 1.42,
+   "status": true,
+   "missing": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-046",
+   "category": "clarify",
+   "history": [
+    "Проверь Сбербанк за 2024 год"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "strategy"
+    ],
+    "question": "По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», «пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» или «покупать на пробое 20-дневного максимума».",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.15,
+   "status": true,
+   "missing": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-047",
+   "category": "clarify",
+   "history": [
+    "Хочу протестировать стратегию"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "unsupported",
+    "message": "реплики",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22",
+     "end=2026-12-22"
+    ]
+   },
+   "latency_s": 1.38,
+   "status": false,
+   "missing": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "dev-048",
+   "category": "clarify",
+   "history": [
+    "Газпром, купить и посмотреть что будет"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "strategy"
+    ],
+    "question": "По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», «пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» или «покупать на пробое 20-дневного максимума».",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "strategy=rsi"
+    ]
+   },
+   "latency_s": 1.08,
+   "status": true,
+   "missing": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-049",
+   "category": "clarify",
+   "history": [
+    "RSI ниже 30 покупать"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "unsupported",
+    "message": "Покупка на перепроданности по RSI",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "period=14"
+    ]
+   },
+   "latency_s": 1.3,
+   "status": false,
+   "missing": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "dev-050",
+   "category": "clarify",
+   "history": [
+    "Лукойл, пересечение средних 50 и 20, где быстрая 50"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "params"
+    ],
+    "question": "Быстрая средняя должна быть короче медленной. Уточните, пожалуйста.",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "slow=200",
+     "start=2023-12-22"
+    ]
+   },
+   "latency_s": 1.47,
+   "status": true,
+   "missing": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-051",
+   "category": "unsupported",
+   "history": [
+    "Сбер в шорт когда цена ниже средней"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "шорт",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "window=50",
+     "start=2026-12-22"
+    ]
+   },
+   "latency_s": 1.49,
+   "status": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-052",
+   "category": "unsupported",
+   "history": [
+    "Купить AAPL когда RSI ниже 30"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "RSI используется для индексации силы покупателей и продавцов на графике. В данном случае требуется RSI для конкретной акции AAPL.",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "period=14"
+    ]
+   },
+   "latency_s": 2.19,
+   "status": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-053",
+   "category": "unsupported",
+   "history": [
+    "Сбер и Газпром по средней 20"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 20,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22"
+    ]
+   },
+   "latency_s": 1.45,
+   "status": false,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "dev-054",
+   "category": "unsupported",
+   "history": [
+    "Мосбиржа, покупать когда RSI выше 50"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "покупать",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "period=14"
+    ]
+   },
+   "latency_s": 1.45,
+   "status": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-055",
+   "category": "unsupported",
+   "history": [
+    "Сбербанк с плечом 3, цена выше SMA 20"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "плечо",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22"
+    ]
+   },
+   "latency_s": 1.69,
+   "status": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-056",
+   "category": "unsupported",
+   "history": [
+    "Торговать Газпром внутри дня на минутных свечах по средней"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "индикатор",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "strategy=breakout",
+     "start=2026-12-22"
+    ]
+   },
+   "latency_s": 1.51,
+   "status": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-057",
+   "category": "unsupported",
+   "history": [
+    "Лукойл по MACD"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "MACD",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "strategy=breakout",
+     "start=2023-12-22"
+    ]
+   },
+   "latency_s": 1.18,
+   "status": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-058",
+   "category": "unsupported",
+   "history": [
+    "Фьючерс на Сбербанк, sma 20"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 20,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22"
+    ]
+   },
+   "latency_s": 1.49,
+   "status": false,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "dev-059",
+   "category": "unsupported",
+   "history": [
+    "Полюс по полосам Боллинджера"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "полосы Боллинджа",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.07,
+   "status": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "dev-060",
+   "category": "unsupported",
+   "history": [
+    "TSLA выше 50-дневной средней"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "TSLA не указан в списке акций",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.39,
+   "status": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-001",
+   "category": "price_ma",
+   "history": [
+    "Стратегия для Сбера: в бумаге, пока она торгуется выше 30-дневной средней, с 2022 по 2023"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2022-01-01",
+     "end": "2023-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 30,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.93,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-002",
+   "category": "price_ma",
+   "history": [
+    "газпром держим пока выше ema50 иначе выходим"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "GAZP",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 50,
+      "ma": "ema"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22"
+    ]
+   },
+   "latency_s": 1.45,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-003",
+   "category": "price_ma",
+   "history": [
+    "Роснефть за 2021 год: цена выше SMA(10) - покупаю, ниже - продаю"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "ROSN",
+     "start": "2021-01-01",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 10,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "end_date"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.69,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": false,
+   "params": true,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "test-004",
+   "category": "price_ma",
+   "history": [
+    "Проверь Северсталь по средней за 120 дней за последние 2 года"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "CHMF",
+     "start": "2023-01-01",
+     "end": "2024-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 120,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.68,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": false,
+   "params": true,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "test-005",
+   "category": "price_ma",
+   "history": [
+    "Я держу Мосбиржу только когда цена выше скользящей средней 15 сессий. Период с 2023 года."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MOEX",
+     "start": "2023-01-01",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 15,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "end_date"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.7,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-006",
+   "category": "price_ma",
+   "history": [
+    "Новатек, простая средняя на двадцать дней, 2020-2021"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "NVTK",
+     "start": "2020-01-01",
+     "end": "2021-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 20,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.85,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-007",
+   "category": "price_ma",
+   "history": [
+    "Аэрофлот sma 7 с 2022-01-01 по 2022-12-31"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "AFLT",
+     "start": "2022-01-01",
+     "end": "2022-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 7,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.71,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-008",
+   "category": "price_ma",
+   "history": [
+    "ФосАгро: держать бумагу при цене выше средней, иначе в рубли"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "PHOR",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 20,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates",
+     "window"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "ma=ema",
+     "start=2023-12-22"
+    ]
+   },
+   "latency_s": 1.55,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-009",
+   "category": "price_ma",
+   "history": [
+    "МТС, экспоненциальная скользящая 40"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MTSS",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 40,
+      "ma": "ema"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2023-12-22"
+    ]
+   },
+   "latency_s": 1.41,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-010",
+   "category": "price_ma",
+   "history": [
+    "Магнит с января 2024 по декабрь 2024, выше SMA 25"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MGNT",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 25,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.85,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-011",
+   "category": "ma_cross",
+   "history": [
+    "Лукойл: 50-дневная средняя выше 200-дневной - держу"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "LKOH",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 50,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2023-12-22"
+    ]
+   },
+   "latency_s": 1.69,
+   "status": true,
+   "ticker": true,
+   "strategy": false,
+   "period": true,
+   "params": false,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "test-012",
+   "category": "ma_cross",
+   "history": [
+    "Сбербанк, смертельный крест как сигнал выхода, золотой - входа, с 2019 года"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "unsupported",
+    "message": "закрытие",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "ma=ema"
+    ]
+   },
+   "latency_s": 1.96,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "test-013",
+   "category": "ma_cross",
+   "history": [
+    "ВТБ: ema 10 пересекает ema 30 вверх - покупка, вниз - продажа, 2023-2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "VTBR",
+     "start": "2023-01-01",
+     "end": "2024-12-31",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 10,
+      "slow": 30,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.92,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": false,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "test-014",
+   "category": "ma_cross",
+   "history": [
+    "Татнефть пересечение sma20 и sma100 за последний год"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "TATN",
+     "start": "2021-01-01",
+     "end": "2022-12-31",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 20,
+      "slow": 100,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.75,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": false,
+   "params": true,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "test-015",
+   "category": "ma_cross",
+   "history": [
+    "Алроса, быстрая средняя 8, медленная 21, с 2021 по 2022"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "ALRS",
+     "start": "2021-01-01",
+     "end": "2022-12-31",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 8,
+      "slow": 21,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.69,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-016",
+   "category": "ma_cross",
+   "history": [
+    "Полюс: пересечение скользящих средних за 2025 год"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "PLZL",
+     "start": "2025-01-01",
+     "end": "2026-12-22",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 20,
+      "slow": 50,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "end_date",
+     "fast",
+     "slow"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "fast=50",
+     "slow=200"
+    ]
+   },
+   "latency_s": 1.5,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": false,
+   "params": true,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "test-017",
+   "category": "ma_cross",
+   "history": [
+    "Яндекс, 30 и 90 дневные скользящие, держать пока короткая выше длинной"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "YDEX",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 30,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.09,
+   "status": true,
+   "ticker": true,
+   "strategy": false,
+   "period": true,
+   "params": false,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "test-018",
+   "category": "rsi",
+   "history": [
+    "НЛМК RSI(14): ниже 30 - покупаем, выше 70 - продаем, с 2020 года"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "NLMK",
+     "start": "2020-01-01",
+     "end": "2026-12-22",
+     "strategy": "rsi",
+     "params": {
+      "period": 14,
+      "buy_below": 30,
+      "sell_above": 70
+     }
+    },
+    "assumed": [
+     "end_date",
+     "buy_below",
+     "sell_above"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.55,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-019",
+   "category": "rsi",
+   "history": [
+    "Газпром нефть: покупать при RSI меньше 25, продавать при RSI больше 70, 2022-2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SIBN",
+     "start": "2022-01-01",
+     "end": "2024-12-31",
+     "strategy": "rsi",
+     "params": {
+      "period": 14,
+      "buy_below": 25,
+      "sell_above": 70
+     }
+    },
+    "assumed": [
+     "period"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "period=14"
+    ]
+   },
+   "latency_s": 2.23,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-020",
+   "category": "rsi",
+   "history": [
+    "Сургут, перепроданность по RSI - вход, перекупленность - выход, за 2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SNGS",
+     "start": "2024-01-01",
+     "end": "2026-12-22",
+     "strategy": "rsi",
+     "params": {
+      "period": 14,
+      "buy_below": 30,
+      "sell_above": 70
+     }
+    },
+    "assumed": [
+     "end_date",
+     "period",
+     "buy_below",
+     "sell_above"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "period=20"
+    ]
+   },
+   "latency_s": 1.58,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": false,
+   "params": true,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "test-021",
+   "category": "rsi",
+   "history": [
+    "Мосбиржа rsi 9, ниже 20 беру, выше 80 продаю, последние полгода"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MOEX",
+     "start": "2023-01-01",
+     "end": "2024-12-31",
+     "strategy": "rsi",
+     "params": {
+      "period": 9,
+      "buy_below": 20,
+      "sell_above": 80
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.08,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": false,
+   "params": true,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "test-022",
+   "category": "rsi",
+   "history": [
+    "Интер РАО, RSI стратегия с уровнями 35 и 65"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "IRAO",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "rsi",
+     "params": {
+      "period": 14,
+      "buy_below": 35,
+      "sell_above": 65
+     }
+    },
+    "assumed": [
+     "dates",
+     "period"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "period=14",
+     "start=2021-01-01"
+    ]
+   },
+   "latency_s": 1.82,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-023",
+   "category": "rsi",
+   "history": [
+    "ММК покупать если RSI опускается ниже 30, выходить если поднимается выше 70"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "ticker"
+    ],
+    "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс.",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "period=14"
+    ]
+   },
+   "latency_s": 1.61,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "test-024",
+   "category": "rsi",
+   "history": [
+    "Русал: RSI за 14 дней, продавать выше 75, покупать ниже 25, 2023 год"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "ticker"
+    ],
+    "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс.",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "ticker=TRNFP"
+    ]
+   },
+   "latency_s": 2.14,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "test-025",
+   "category": "breakout",
+   "history": [
+    "Сбер: пробой максимума 20 дней - покупка, пробой минимума 10 дней - продажа, 2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2024-01-01",
+     "end": "2026-12-22",
+     "strategy": "breakout",
+     "params": {
+      "entry": 20,
+      "exit": 10
+     }
+    },
+    "assumed": [
+     "end_date"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.68,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": false,
+   "params": true,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "test-026",
+   "category": "breakout",
+   "history": [
+    "Газпром, вход на обновлении 50-дневного максимума, за последние 3 года"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "params"
+    ],
+    "question": "Вход: максимум за дней: нужно целое число от 5 до 250. Уточните, пожалуйста.",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.84,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "test-027",
+   "category": "breakout",
+   "history": [
+    "Лукойл по каналу Дончиана 20/10 с 2021 года"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "unsupported",
+    "message": "канал Дончиана",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.57,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "test-028",
+   "category": "breakout",
+   "history": [
+    "Роснефть: покупка на пробое, выход на минимуме за 15 дней"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "ROSN",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "breakout",
+     "params": {
+      "entry": 15,
+      "exit": 10
+     }
+    },
+    "assumed": [
+     "dates",
+     "exit"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2023-12-22"
+    ]
+   },
+   "latency_s": 1.6,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": false,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "test-029",
+   "category": "breakout",
+   "history": [
+    "Новатэк, пробой 30-дневного максимума, 2022-2023"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "NVTK",
+     "start": "2022-01-01",
+     "end": "2023-12-31",
+     "strategy": "breakout",
+     "params": {
+      "entry": 30,
+      "exit": 10
+     }
+    },
+    "assumed": [
+     "exit"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.94,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-030",
+   "category": "multi_turn",
+   "history": [
+    "Аэрофлот за 2023 год",
+    "покупать когда цена выше 20-дневной средней"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "AFLT",
+     "start": "2023-01-01",
+     "end": "2023-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 20,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.9,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-031",
+   "category": "multi_turn",
+   "history": [
+    "RSI ниже 30 покупать, выше 70 продавать",
+    "Северсталь",
+    "за последние 2 года"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "CHMF",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "rsi",
+     "params": {
+      "period": 14,
+      "buy_below": 30,
+      "sell_above": 70
+     }
+    },
+    "assumed": [
+     "dates",
+     "period"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "period=14"
+    ]
+   },
+   "latency_s": 1.66,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": false,
+   "params": true,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "test-032",
+   "category": "multi_turn",
+   "history": [
+    "пересечение средних 10 и 40",
+    "ВТБ"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "VTBR",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 10,
+      "slow": 40,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2023-12-22"
+    ]
+   },
+   "latency_s": 1.42,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-033",
+   "category": "multi_turn",
+   "history": [
+    "Сбербанк, sma 20",
+    "нет, ema 20"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 20,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2023-01-01",
+     "end=2025-12-31"
+    ]
+   },
+   "latency_s": 1.66,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": false,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "test-034",
+   "category": "clarify",
+   "history": [
+    "Проверь мою стратегию по средней"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "unsupported",
+    "message": "Проверить стратегию по средней",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "window=50",
+     "start=2026-12-22",
+     "end=2026-12-22"
+    ]
+   },
+   "latency_s": 1.82,
+   "status": false,
+   "missing": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "test-035",
+   "category": "clarify",
+   "history": [
+    "Магнит за 2023 год"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "unsupported",
+    "message": "Магнит",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.4,
+   "status": false,
+   "missing": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "test-036",
+   "category": "clarify",
+   "history": [
+    "Что будет, если торговать?"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "unsupported",
+    "message": "Что будет, если торговать?",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 0.99,
+   "status": false,
+   "missing": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "test-037",
+   "category": "clarify",
+   "history": [
+    "Лукойл, быстрая средняя 100, медленная 30"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "params"
+    ],
+    "question": "Быстрая средняя должна быть короче медленной. Уточните, пожалуйста.",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22"
+    ]
+   },
+   "latency_s": 1.44,
+   "status": true,
+   "missing": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-038",
+   "category": "clarify",
+   "history": [
+    "Газпром, RSI покупать ниже 80, продавать выше 60"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "params"
+    ],
+    "question": "Покупать, когда RSI ниже: нужно целое число от 5 до 50. Уточните, пожалуйста.",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "period=14",
+     "start=2023-12-22"
+    ]
+   },
+   "latency_s": 1.85,
+   "status": true,
+   "missing": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-039",
+   "category": "unsupported",
+   "history": [
+    "Сбербанк, продажа в короткую при цене ниже SMA 50"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 50,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22"
+    ]
+   },
+   "latency_s": 1.42,
+   "status": false,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "test-040",
+   "category": "unsupported",
+   "history": [
+    "Купить биткоин когда RSI ниже 30"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "Покупать на перепроданности по RSI",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "period=14"
+    ]
+   },
+   "latency_s": 1.7,
+   "status": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-041",
+   "category": "unsupported",
+   "history": [
+    "Сравни Лукойл и Роснефть по 50-дневной средней"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "LKOH",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 50,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2023-12-22",
+     "end=2023-12-22"
+    ]
+   },
+   "latency_s": 1.65,
+   "status": false,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "test-042",
+   "category": "unsupported",
+   "history": [
+    "Яндекс по стохастику"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "покупать на перепроданности по RSI",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "strategy=rsi",
+     "start=2026-12-22"
+    ]
+   },
+   "latency_s": 1.42,
+   "status": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-043",
+   "category": "unsupported",
+   "history": [
+    "Сбер на часовых свечах, sma 20"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 20,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22"
+    ]
+   },
+   "latency_s": 1.42,
+   "status": false,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "test-044",
+   "category": "unsupported",
+   "history": [
+    "NVDA пересечение 50 и 200"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "ticker"
+    ],
+    "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс.",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.17,
+   "status": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "test-045",
+   "category": "unsupported",
+   "history": [
+    "Газпром с маржинальным плечом, цена выше SMA 10"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "маржинальное плечо",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22"
+    ]
+   },
+   "latency_s": 1.91,
+   "status": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "test-046",
+   "category": "unsupported",
+   "history": [
+    "Аэрофлот, покупать когда RSI выше 60"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "AFLT",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "rsi",
+     "params": {
+      "period": 14,
+      "buy_below": 30,
+      "sell_above": 60
+     }
+    },
+    "assumed": [
+     "dates",
+     "period",
+     "buy_below"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.03,
+   "status": false,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "fresh-001",
+   "category": "price_ma",
+   "history": [
+    "сбер. сидим в бумаге пока она над 100-дневкой, с 2020 до конца 2022"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2020-01-01",
+     "end": "2022-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 100,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.93,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-002",
+   "category": "price_ma",
+   "history": [
+    "Норникель ema 30 последние три года"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "GMKN",
+     "start": "2024-01-01",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 30,
+      "ma": "ema"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.64,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": false,
+   "params": true,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "fresh-003",
+   "category": "ma_cross",
+   "history": [
+    "хочу проверить золотой крест на Лукойле в 2019-2021"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "LKOH",
+     "start": "2019-01-01",
+     "end": "2021-12-31",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 50,
+      "slow": 200,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.75,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-004",
+   "category": "rsi",
+   "history": [
+    "Татнефть: покупка при RSI < 25, продажа при RSI > 75, 2022 год"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "TATN",
+     "start": "2022-01-01",
+     "end": "2022-12-31",
+     "strategy": "rsi",
+     "params": {
+      "period": 14,
+      "buy_below": 25,
+      "sell_above": 75
+     }
+    },
+    "assumed": [
+     "period"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "period=14"
+    ]
+   },
+   "latency_s": 2.18,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-005",
+   "category": "breakout",
+   "history": [
+    "Пробой 55-дневного максимума, выход по 20-дневному минимуму, Полюс, с 2021"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "PLZL",
+     "start": "2021-01-01",
+     "end": "2026-12-22",
+     "strategy": "breakout",
+     "params": {
+      "entry": 55,
+      "exit": 20
+     }
+    },
+    "assumed": [
+     "end_date"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.7,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-006",
+   "category": "ma_cross",
+   "history": [
+    "Мтс пересечение ema 12 и 26 за 2025"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MTSS",
+     "start": "2025-01-01",
+     "end": "2026-12-22",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 12,
+      "slow": 26,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "end_date"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.48,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "fresh-007",
+   "category": "price_ma",
+   "history": [
+    "газпромнефть sma50"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "ticker"
+    ],
+    "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс.",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "ticker=GAZP",
+     "start=2026-12-22"
+    ]
+   },
+   "latency_s": 1.43,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-008",
+   "category": "clarify",
+   "history": [
+    "Алроса"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "unsupported",
+    "message": "Покупать на перепроданности по RSI",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.15,
+   "status": false,
+   "missing": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-009",
+   "category": "clarify",
+   "history": [
+    "RSI(14) 30/70"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "ticker"
+    ],
+    "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс.",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.35,
+   "status": true,
+   "missing": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-010",
+   "category": "multi_turn",
+   "history": [
+    "Северсталь, пробой канала",
+    "вход 40 дней, выход 15"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "CHMF",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "breakout",
+     "params": {
+      "entry": 40,
+      "exit": 15
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2023-12-22",
+     "end=2024-07-06"
+    ]
+   },
+   "latency_s": 1.66,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-011",
+   "category": "multi_turn",
+   "history": [
+    "Яндекс с 2025 года",
+    "держать над 50-дневной"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "YDEX",
+     "start": "2025-01-01",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 50,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "end_date"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.43,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-012",
+   "category": "unsupported",
+   "history": [
+    "ВТБ, шорт при пробое минимума"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "шорт",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.15,
+   "status": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-013",
+   "category": "price_ma",
+   "history": [
+    "Мосбиржа, скользящая средняя 200 дней, с января 2022 по декабрь 2023"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MOEX",
+     "start": "2022-01-01",
+     "end": "2023-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 200,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.94,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-014",
+   "category": "ma_cross",
+   "history": [
+    "Аэрофлот пересечение 5 и 20 дневной"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "AFLT",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 5,
+      "slow": 20,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2023-12-22"
+    ]
+   },
+   "latency_s": 1.43,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-015",
+   "category": "rsi",
+   "history": [
+    "фосагро rsi период 7 за полгода"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "PHOR",
+     "start": "2021-06-01",
+     "end": "2021-12-31",
+     "strategy": "rsi",
+     "params": {
+      "period": 7,
+      "buy_below": 30,
+      "sell_above": 70
+     }
+    },
+    "assumed": [
+     "buy_below",
+     "sell_above"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.44,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": false,
+   "params": true,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "fresh-016",
+   "category": "unsupported",
+   "history": [
+    "Русал по боллинджеру"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "боллинджер",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "ticker=TRNFP"
+    ]
+   },
+   "latency_s": 0.95,
+   "status": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-017",
+   "category": "price_ma",
+   "history": [
+    "Интер РАО, цена выше двухсотдневной средней с 2019 по 2020"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "IRAO",
+     "start": "2019-01-01",
+     "end": "2020-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 200,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.69,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-018",
+   "category": "breakout",
+   "history": [
+    "транснефть префы breakout 20/10 2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "TRNFP",
+     "start": "2024-10-20",
+     "end": "2026-12-22",
+     "strategy": "breakout",
+     "params": {
+      "entry": 20,
+      "exit": 10
+     }
+    },
+    "assumed": [
+     "end_date",
+     "exit"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.4,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": false,
+   "params": true,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "fresh-019",
+   "category": "ma_cross",
+   "history": [
+    "ММК: держать акцию когда 10-дневная скользящая выше 30-дневной"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MAGN",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 30,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22"
+    ]
+   },
+   "latency_s": 1.52,
+   "status": true,
+   "ticker": true,
+   "strategy": false,
+   "period": true,
+   "params": false,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "fresh-020",
+   "category": "price_ma",
+   "history": [
+    "НЛМК лонг пока выше EMA 21"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "NLMK",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 21,
+      "ma": "ema"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2023-12-22"
+    ]
+   },
+   "latency_s": 1.42,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-021",
+   "category": "multi_turn",
+   "history": [
+    "Сургут",
+    "rsi 21, уровни 20 и 80"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SNGS",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "rsi",
+     "params": {
+      "period": 21,
+      "buy_below": 30,
+      "sell_above": 70
+     }
+    },
+    "assumed": [
+     "dates",
+     "buy_below",
+     "sell_above"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2023-12-22"
+    ]
+   },
+   "latency_s": 1.34,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": false,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "fresh-022",
+   "category": "unsupported",
+   "history": [
+    "Apple выше SMA 50"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "ticker"
+    ],
+    "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс.",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.13,
+   "status": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-023",
+   "category": "clarify",
+   "history": [
+    "посчитай мне что-нибудь"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "unsupported",
+    "message": "покупать на перепроданности по RSI",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22",
+     "end=2026-12-22"
+    ]
+   },
+   "latency_s": 1.55,
+   "status": false,
+   "missing": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-024",
+   "category": "ma_cross",
+   "history": [
+    "Новатэк смертельный крест"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "NVTK",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 50,
+      "slow": 200,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2023-12-22"
+    ]
+   },
+   "latency_s": 1.48,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  }
+ ]
+}

@@ -1,5 +1,6 @@
 import pytest
 
+from moex_agent.data import read_cache
 from moex_agent.strategies import (describe, ema, indicators, rsi, signals, sma, validate_rule,
                                    warmup)
 
@@ -82,3 +83,18 @@ def test_description_is_human_readable():
     assert describe(rule("price_ma", window=50)) == (
         "Держать Сбербанк (SBER), пока цена закрытия выше 50-дневной простой средней. Иначе - деньги.")
     assert "экспоненциальная" in describe(rule("ma_cross", ma="ema"))
+
+
+@pytest.mark.parametrize("kind, params", [("price_ma", {"window": 50}), ("ma_cross", {"fast": 10, "slow": 30, "ma": "ema"}),
+                                          ("rsi", {}), ("breakout", {"entry": 20, "exit": 10})])
+def test_decisions_do_not_look_ahead(kind, params):
+    history = read_cache("SBER")[:600]
+    first = 300
+    original = signals(rule(kind, **params), history, first)
+    shock = 0.3 if kind == "rsi" else 3
+    shocked = [dict(bar, close=bar["close"] * shock, high=bar["high"] * shock, low=bar["low"] * shock)
+               if i >= 450 else bar for i, bar in enumerate(history)]
+    changed = signals(rule(kind, **params), shocked, first)
+    # Решение после закрытия дня i зависит только от свечей 0..i.
+    assert changed[:450 - first + 1] == original[:450 - first + 1]
+    assert changed != original

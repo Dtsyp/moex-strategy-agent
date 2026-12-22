@@ -1,54 +1,49 @@
-"""Command line entry point. A digest explicitly approves the printed proposal."""
-import argparse
-import json
-import sys
-from pathlib import Path
+"""Проверка правила из терминала: python -m moex_agent.cli "Сбер, цена выше SMA 50, 2023-2024"."""
 
+import argparse
+import sys
+
+from . import explain, logs
+from .data import DataError
 from .parser import parse
-from .workflow import make_proposal, simulate
+from .strategies import describe
+from .workflow import run
 
 
 def main(argv=None):
-    cli = argparse.ArgumentParser(description="Проверка торгового правила на MOEX")
-    cli.add_argument("--mode", choices=["live", "replay", "template"], default=None, help="По умолчанию шаблон для текста или режим сохранённой карточки")
-    source = cli.add_mutually_exclusive_group(required=True)
-    source.add_argument("--text", help="Исходное правило")
-    source.add_argument("--proposal", type=Path, help="Сохранённый вывод разбора")
-    cli.add_argument("--reply", action="append", default=[], help="Ответ на уточнение")
-    cli.add_argument("--confirm", metavar="ID", help="ID показанного правила")
-    cli.add_argument("--output", type=Path, help="Сохранить вывод в JSON")
+    cli = argparse.ArgumentParser(description="Проверка торгового правила на акциях Мосбиржи")
+    cli.add_argument("text", help="правило обычными словами")
+    cli.add_argument("--mode", choices=["rules", "llm", "hybrid"], default="hybrid")
+    cli.add_argument("--yes", action="store_true", help="не спрашивать подтверждение правила")
+    cli.add_argument("--no-news", action="store_true", help="не искать новости")
     args = cli.parse_args(argv)
+    logs.setup()
     history = [args.text]
+    result = parse(history, args.mode)
+    while result["status"] == "clarify":
+        answer = input(result["question"] + "\n> ").strip()
+        if not answer:
+            return 1
+        history.append(answer)
+        result = parse(history, args.mode)
+    if result["status"] != "ready":
+        print(result["message"])
+        return 1
+    rule = result["rule"]
+    print(f"{describe(rule)} Период {rule['start']} - {rule['end']}.")
+    if not args.yes and input("Запустить? [Y/n] ").strip().lower() not in ("", "y", "д", "да"):
+        return 1
     try:
-        if args.proposal:
-            if not args.confirm or args.reply:
-                raise ValueError("Для сохранённой карточки укажите только её --confirm ID.")
-            proposal = json.loads(args.proposal.read_text(encoding="utf-8"))
-            if proposal.pop("status", None) != "awaiting_confirmation":
-                raise ValueError("Файл не содержит карточку для подтверждения.")
-            if args.mode is not None and args.mode != proposal.get("parse_mode"):
-                raise ValueError("Режим разбора изменился. Заново разберите текст и подтвердите правило.")
-            result = simulate(proposal, args.confirm)
-        else:
-            if args.confirm:
-                raise ValueError("Подтвердите сохранённую карточку через --proposal.")
-            mode = args.mode or "template"
-            parsed = parse(history.copy(), mode)
-            for reply in args.reply:
-                if parsed.get("status") != "clarify":
-                    raise ValueError("Уточнение можно отправить только после вопроса приложения.")
-                history.append(reply)
-                parsed = parse(history.copy(), mode)
-            result = parsed
-            if parsed.get("status") == "ready":
-                result = {"status": "awaiting_confirmation", **make_proposal(history, mode, parsed)}
-    except (OSError, ValueError, KeyError, RuntimeError) as exc:
-        result = {"status": "error", "reason": str(exc)}
-    encoded = json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False)
-    if args.output:
-        args.output.write_text(encoded + "\n", encoding="utf-8")
-    print(encoded)
-    return int(result.get("status") == "error" or result.get("verification", {}).get("status") == "failed")
+        facts = run(rule, with_news=not args.no_news)["facts"]
+    except DataError as exc:
+        print(exc)
+        return 1
+    print()
+    print(explain.template(facts))
+    for move in facts["moves"]:
+        for item in move.get("news") or []:
+            print(f"  {move['date']}: {item['title']} ({item['source']})")
+    return 0
 
 
 if __name__ == "__main__":

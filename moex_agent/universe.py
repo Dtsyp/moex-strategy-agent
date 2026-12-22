@@ -38,6 +38,10 @@ def name(ticker):
     return STOCKS[ticker][0]
 
 
+def mentions(ticker, text):
+    return bool(_PATTERNS[ticker].search(text.replace("ё", "е")))
+
+
 def find_tickers(text):
     """Тикеры, упомянутые в тексте, в порядке первого упоминания."""
     found = []

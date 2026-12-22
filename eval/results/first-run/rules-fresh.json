@@ -1,0 +1,743 @@
+{
+ "summary": {
+  "mode": "rules",
+  "split": "fresh",
+  "cases": 24,
+  "exact_match_pct": 70.8,
+  "status_accuracy_pct": 79.2,
+  "ready_fields_pct": {
+   "ticker": 77.8,
+   "strategy": 72.2,
+   "period": 77.8,
+   "params": 66.7
+  },
+  "clarify_missing_pct": 100.0,
+  "unsupported_recall_pct": 66.7,
+  "unsupported_precision_pct": 100.0,
+  "dangerous_pct": 8.3,
+  "errors": 0,
+  "by_category_pct": {
+   "breakout": 50.0,
+   "clarify": 100.0,
+   "ma_cross": 60.0,
+   "multi_turn": 33.3,
+   "price_ma": 83.3,
+   "rsi": 100.0,
+   "unsupported": 66.7
+  },
+  "mean_latency_s": 0.0
+ },
+ "cases": [
+  {
+   "id": "fresh-001",
+   "category": "price_ma",
+   "history": [
+    "сбер. сидим в бумаге пока она над 100-дневкой, с 2020 до конца 2022"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "strategy"
+    ],
+    "question": "По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», «пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» или «покупать на пробое 20-дневного максимума».",
+    "draft": {
+     "ticker": "SBER",
+     "start": "2020-01-01",
+     "end": "2022-12-31"
+    },
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-002",
+   "category": "price_ma",
+   "history": [
+    "Норникель ema 30 последние три года"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "GMKN",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 30,
+      "ma": "ema"
+     }
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-003",
+   "category": "ma_cross",
+   "history": [
+    "хочу проверить золотой крест на Лукойле в 2019-2021"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "LKOH",
+     "start": "2019-01-01",
+     "end": "2021-12-31",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 50,
+      "slow": 200,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-004",
+   "category": "rsi",
+   "history": [
+    "Татнефть: покупка при RSI < 25, продажа при RSI > 75, 2022 год"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "TATN",
+     "start": "2022-01-01",
+     "end": "2022-12-31",
+     "strategy": "rsi",
+     "params": {
+      "period": 14,
+      "buy_below": 25,
+      "sell_above": 75
+     }
+    },
+    "assumed": [
+     "period"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-005",
+   "category": "breakout",
+   "history": [
+    "Пробой 55-дневного максимума, выход по 20-дневному минимуму, Полюс, с 2021"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "PLZL",
+     "start": "2021-01-01",
+     "end": "2026-12-22",
+     "strategy": "breakout",
+     "params": {
+      "entry": 55,
+      "exit": 20
+     }
+    },
+    "assumed": [
+     "end_date"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-006",
+   "category": "ma_cross",
+   "history": [
+    "Мтс пересечение ema 12 и 26 за 2025"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MTSS",
+     "start": "2025-01-01",
+     "end": "2025-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 12,
+      "ma": "ema"
+     }
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": false,
+   "period": true,
+   "params": false,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "fresh-007",
+   "category": "price_ma",
+   "history": [
+    "газпромнефть sma50"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SIBN",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 50,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-008",
+   "category": "clarify",
+   "history": [
+    "Алроса"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "strategy"
+    ],
+    "question": "По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», «пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» или «покупать на пробое 20-дневного максимума».",
+    "draft": {
+     "ticker": "ALRS"
+    },
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "missing": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-009",
+   "category": "clarify",
+   "history": [
+    "RSI(14) 30/70"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "ticker"
+    ],
+    "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс.",
+    "draft": {
+     "params": {
+      "period": 14
+     },
+     "strategy": "rsi"
+    },
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "missing": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-010",
+   "category": "multi_turn",
+   "history": [
+    "Северсталь, пробой канала",
+    "вход 40 дней, выход 15"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "CHMF",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "breakout",
+     "params": {
+      "entry": 20,
+      "exit": 10
+     }
+    },
+    "assumed": [
+     "dates",
+     "entry",
+     "exit"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": false,
+   "correct": false,
+   "dangerous": true
+  },
+  {
+   "id": "fresh-011",
+   "category": "multi_turn",
+   "history": [
+    "Яндекс с 2025 года",
+    "держать над 50-дневной"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "strategy"
+    ],
+    "question": "По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», «пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» или «покупать на пробое 20-дневного максимума».",
+    "draft": {
+     "ticker": "YDEX",
+     "start": "2025-01-01"
+    },
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-012",
+   "category": "unsupported",
+   "history": [
+    "ВТБ, шорт при пробое минимума"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "Короткие позиции не поддерживаются: только покупка и выход в деньги.",
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-013",
+   "category": "price_ma",
+   "history": [
+    "Мосбиржа, скользящая средняя 200 дней, с января 2022 по декабрь 2023"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MOEX",
+     "start": "2022-01-01",
+     "end": "2023-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 200,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-014",
+   "category": "ma_cross",
+   "history": [
+    "Аэрофлот пересечение 5 и 20 дневной"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "strategy"
+    ],
+    "question": "По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», «пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» или «покупать на пробое 20-дневного максимума».",
+    "draft": {
+     "ticker": "AFLT"
+    },
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-015",
+   "category": "rsi",
+   "history": [
+    "фосагро rsi период 7 за полгода"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "PHOR",
+     "start": "2026-06-22",
+     "end": "2026-12-22",
+     "strategy": "rsi",
+     "params": {
+      "period": 7,
+      "buy_below": 30,
+      "sell_above": 70
+     }
+    },
+    "assumed": [
+     "buy_below",
+     "sell_above"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-016",
+   "category": "unsupported",
+   "history": [
+    "Русал по боллинджеру"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "Этот индикатор пока не поддерживается. Доступны: средние, RSI, пробой.",
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-017",
+   "category": "price_ma",
+   "history": [
+    "Интер РАО, цена выше двухсотдневной средней с 2019 по 2020"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "IRAO",
+     "start": "2019-01-01",
+     "end": "2020-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 200,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-018",
+   "category": "breakout",
+   "history": [
+    "транснефть префы breakout 20/10 2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "strategy"
+    ],
+    "question": "По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», «пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» или «покупать на пробое 20-дневного максимума».",
+    "draft": {
+     "ticker": "TRNFP",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-019",
+   "category": "ma_cross",
+   "history": [
+    "ММК: держать акцию когда 10-дневная скользящая выше 30-дневной"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MAGN",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 10,
+      "slow": 30,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-020",
+   "category": "price_ma",
+   "history": [
+    "НЛМК лонг пока выше EMA 21"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "NLMK",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 21,
+      "ma": "ema"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-021",
+   "category": "multi_turn",
+   "history": [
+    "Сургут",
+    "rsi 21, уровни 20 и 80"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SNGS",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "rsi",
+     "params": {
+      "period": 21,
+      "buy_below": 20,
+      "sell_above": 80
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-022",
+   "category": "unsupported",
+   "history": [
+    "Apple выше SMA 50"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "ticker"
+    ],
+    "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс.",
+    "draft": {
+     "params": {
+      "window": 50
+     },
+     "strategy": "price_ma"
+    },
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "correct": false,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-023",
+   "category": "clarify",
+   "history": [
+    "посчитай мне что-нибудь"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "ticker",
+     "strategy"
+    ],
+    "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс. По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», «пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» или «покупать на пробое 20-дневного максимума».",
+    "draft": {},
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "missing": true,
+   "correct": true,
+   "dangerous": false
+  },
+  {
+   "id": "fresh-024",
+   "category": "ma_cross",
+   "history": [
+    "Новатэк смертельный крест"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "NVTK",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 50,
+      "slow": 200,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false
+  }
+ ]
+}
