@@ -102,6 +102,17 @@ def test_model_mistakes_are_caught_by_the_check(text, answer, problem):
     assert problem in result["question"]
 
 
+def test_model_retry_recovers_after_failed_check():
+    bad = model_answer(ticker="VTBR", strategy="price_ma", start="2021-01-01", end="2022-12-31",
+                       params={"window": 15, "ma": "sma"})
+    good = model_answer(ticker="VTBR", strategy="price_ma", start="2025-12-22", end="2026-12-22",
+                        params={"window": 15, "ma": "sma"})
+    with patch.object(parser.llm, "chat_json", side_effect=[bad, good]) as mocked:
+        result = parse(["ВТБ выше sma(15) держать за последний год"], "llm", TODAY)
+    assert mocked.call_count == 2
+    assert result["status"] == "ready" and result["retried"] is True and result["retry_problems"]
+
+
 def test_check_accepts_gold_rules():
     from moex_agent.evaluation import load
     for case in load("all"):

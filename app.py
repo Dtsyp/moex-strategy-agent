@@ -171,6 +171,9 @@ def request_block():
         st.error(parsed["message"])
     elif parsed["status"] == "ready":
         st.success("Фраза разобрана. Проверьте параметры ниже: их можно поправить перед запуском.")
+    if parsed.get("retried"):
+        st.caption("Первая попытка модели не прошла сверку с фразой ("
+                   + "; ".join(parsed.get("retry_problems", [])) + "), выполнен повторный запрос.")
     if parsed.get("rejected"):
         st.caption("Не взяли из ответа модели, потому что этого нет в вашей фразе: " + ", ".join(parsed["rejected"]))
 
@@ -368,9 +371,14 @@ def explanation_block(facts):
         return
     st.markdown(out["text"])
     if out["source"] == "llm":
-        st.caption("Пересказ модели прошёл проверку: все числа и даты взяты из отчёта, нет причинных формулировок и советов.")
+        note = "Пересказ модели прошёл проверку: все числа и даты взяты из отчёта, нет причинных формулировок и советов."
+        if out.get("retried"):
+            note += " (Понадобилась повторная попытка после ошибок: " + "; ".join(out.get("retry_problems", [])) + ".)"
+        st.caption(note)
     elif use_llm:
-        with st.expander("Пересказ модели не прошёл проверку, показан шаблонный вывод"):
+        title = ("Пересказ модели не прошёл проверку даже после повтора, показан шаблонный вывод"
+                 if out.get("retried") else "Пересказ модели не прошёл проверку, показан шаблонный вывод")
+        with st.expander(title):
             st.markdown("\n".join(f"- {problem}" for problem in out["problems"]))
             if out.get("rejected"):
                 st.caption("Отклонённый текст:")
@@ -392,12 +400,21 @@ def assumptions(run):
             "- Индикаторы считаются с запасом истории до начала периода, чтобы сигнал был с первого дня.")
 
 
-def verification_block(verification):
+def verification_block(verification, rule, fee, slippage, cash):
     """Итог автопроверки. False - расчёт не подтверждён, отчёт показывать нельзя."""
     checks = verification["checks"]
     if verification["status"] != "passed":
         st.error("Автопроверка расчёта не пройдена, поэтому отчёт не показывается. Подробности записаны в "
                  "logs/app.log.\n\n" + "\n".join(f"- **{c['name']}**: {c['detail']}" for c in checks if not c["ok"]))
+        if rule and st.button("Перезапустить расчёт", key="retry_backtest"):
+            run_backtest.clear()
+            try:
+                with st.spinner("Перезапускаю расчёт..."):
+                    st.session_state.result = run_backtest(rule, fee, slippage, cash)
+            except (DataError, ValueError) as exc:
+                st.session_state.result = None
+                st.error(str(exc))
+            st.rerun()
         return False
     for warning in verification["warnings"]:
         st.warning(f"Необычные данные: {warning}. Проверьте, не было ли в этот день события с акцией.")
@@ -425,7 +442,7 @@ def results(fee, slippage, cash, rule):
     facts = run["facts"]
     if rule and run["rule"] != validate_rule(rule):
         st.info("Параметры в карточке изменились. Нажмите «Запустить проверку», чтобы пересчитать.")
-    if not verification_block(run["verification"]):
+    if not verification_block(run["verification"], rule, fee, slippage, cash):
         return
     st.markdown(f"**{describe(run['rule'])}** Период {facts['first_session']} - {facts['last_session']}, "
                 f"{facts['sessions']} торговых дней.")

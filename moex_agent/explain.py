@@ -138,13 +138,20 @@ def explain(facts, use_llm=False):
         return {"text": None, "source": "template", "problems": broken}
     if not use_llm or not llm.configured():
         return {"text": fallback, "source": "template", "problems": []}
-    try:
-        answer = llm.chat_json(PROMPT.read_text(encoding="utf-8").replace("{disclaimer}", DISCLAIMER),
-                               json.dumps(model_input, ensure_ascii=False), SCHEMA, "explain", max_tokens=600)
-        text = answer["text"].strip()
-    except (llm.LLMError, KeyError, AttributeError) as exc:
-        return {"text": template(facts), "source": "template", "problems": [str(exc)]}
-    problems = check(text, model_input, facts["difference_pp"])
-    if problems:
-        return {"text": template(facts), "source": "template", "problems": problems, "rejected": text}
-    return {"text": text, "source": "llm", "problems": []}
+    system = PROMPT.read_text(encoding="utf-8").replace("{disclaimer}", DISCLAIMER)
+    retried, first_problems = False, []
+    for attempt in range(2):
+        payload = model_input if attempt == 0 else {"факты": model_input, "ошибки_прошлой_попытки": first_problems}
+        try:
+            answer = llm.chat_json(system, json.dumps(payload, ensure_ascii=False), SCHEMA, "explain", max_tokens=600)
+            text = answer["text"].strip()
+        except (llm.LLMError, KeyError, AttributeError) as exc:
+            return {"text": fallback, "source": "template", "problems": [str(exc)], "retried": retried}
+        problems = check(text, model_input, facts["difference_pp"])
+        if not problems:
+            return {"text": text, "source": "llm", "problems": [], "retried": retried, "retry_problems": first_problems}
+        if attempt == 0:
+            retried, first_problems = True, problems
+            log.warning("пересказ модели не прошёл проверку, повторяю: %s", problems)
+    return {"text": fallback, "source": "template", "problems": problems, "rejected": text,
+            "retried": retried, "retry_problems": first_problems}

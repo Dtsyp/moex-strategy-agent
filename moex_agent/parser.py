@@ -317,12 +317,15 @@ LLM_SCHEMA = {
 }
 
 
-def extract_llm(history, today):
+def extract_llm(history, today, feedback=None):
     """Черновик от модели, где оставлено только то, что подтверждается текстом пользователя."""
     system = PROMPT.read_text(encoding="utf-8").format(
         today=today.isoformat(),
         stocks="\n".join(f"{ticker} - {name}" for ticker, (name, _) in STOCKS.items()))
-    answer = llm.chat_json(system, json.dumps({"реплики": history}, ensure_ascii=False),
+    payload = {"реплики": history}
+    if feedback:
+        payload["ошибки_прошлой_попытки"] = feedback
+    answer = llm.chat_json(system, json.dumps(payload, ensure_ascii=False),
                            LLM_SCHEMA, "parse_strategy")
     text = normalize(" ".join(history))
     numbers = {int(n) for n in re.findall(r"\d+", text)}
@@ -472,6 +475,22 @@ def parse(history, mode="hybrid", today=None):
                 "question": "Опишите стратегию: какую акцию, когда покупать и когда продавать.", "mode": mode}
     rules = merge(extract_rules(turn, today) for turn in history)
     result_meta = {"mode": mode}
+    def _merge_with_rules(model):
+        if mode == "llm":
+            return model
+        # Отказы модели не используются: на dev у qwen2.5:3b их точность около 60%.
+        merged = dict(rules)
+        if not rules.get("unsupported"):
+            for key in ("ticker", "strategy", "start", "end"):
+                if not merged.get(key) and model.get(key):
+                    merged[key] = model[key]
+            if merged.get("strategy") == model.get("strategy"):
+                taken = set(rules.get("params", {}).values())
+                extra = {k: v for k, v in model.get("params", {}).items()
+                         if k not in rules.get("params", {}) and (k == "ma" or v not in taken)}
+                merged["params"] = {**extra, **rules.get("params", {})}
+        return merged
+
     if mode == "rules" or (mode == "hybrid" and not llm.configured()):
         draft = rules
         result_meta["mode"] = "rules"
@@ -484,24 +503,21 @@ def parse(history, mode="hybrid", today=None):
                 return {"status": "error", "message": str(exc), **result_meta}
             model = {}
             result_meta.update(mode="rules", llm_error=str(exc))
-        if mode == "llm":
-            draft = model
-        else:
-            # Отказы модели не используются: на dev у qwen2.5:3b их точность около 60%.
-            draft = dict(rules)
-            if not rules.get("unsupported"):
-                for key in ("ticker", "strategy", "start", "end"):
-                    if not draft.get(key) and model.get(key):
-                        draft[key] = model[key]
-                if draft.get("strategy") == model.get("strategy"):
-                    taken = set(rules.get("params", {}).values())
-                    extra = {k: v for k, v in model.get("params", {}).items()
-                             if k not in rules.get("params", {}) and (k == "ma" or v not in taken)}
-                    draft["params"] = {**extra, **rules.get("params", {})}
+        draft = _merge_with_rules(model)
     result = {**finalize(draft, today), **result_meta}
     if result["status"] == "ready":
         problems = verify_rule(history, result["rule"], result["assumed"], today)
-        if problems:
+        if problems and result_meta["mode"] != "rules":
+            log.warning("правило не прошло сверку, повторяю запрос к модели: %s | %s", result["rule"], problems)
+            result_meta.update(retried=True, retry_problems=problems)
+            try:
+                model, rejected = extract_llm(history, today, feedback=problems)
+                result_meta["rejected"] = rejected
+                result = {**finalize(_merge_with_rules(model), today), **result_meta}
+                problems = verify_rule(history, result["rule"], result["assumed"], today) if result["status"] == "ready" else []
+            except llm.LLMError as exc:
+                result_meta["llm_error"] = str(exc)
+        if result["status"] == "ready" and problems:
             log.warning("правило не прошло сверку с запросом: %s | %s", result["rule"], problems)
             result = {"status": "clarify", "missing": ["check"], "problems": problems,
                       "unverified_rule": result["rule"], **result_meta,

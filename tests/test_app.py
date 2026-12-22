@@ -30,15 +30,24 @@ def test_clarification_then_full_report(app):
     assert any("Автопроверка расчёта пройдена" in block.label for block in app.expander)
 
 
-def test_failed_verification_hides_the_report(app, monkeypatch):
+def test_failed_verification_hides_the_report_and_allows_retry(app, monkeypatch):
     failed = {"status": "failed", "warnings": [],
               "checks": [{"name": "бэктест стратегии", "ok": False, "detail": "капитал не совпал"}]}
-    monkeypatch.setattr(workflow, "verify", lambda *args: failed)
+    real_verify = workflow.verify
+    calls = {"n": 0}
+
+    def flaky(*args):
+        calls["n"] += 1
+        return failed if calls["n"] == 1 else real_verify(*args)
+
+    monkeypatch.setattr(workflow, "verify", flaky)
     app.text_area(key="request").input("Татнефть, цена выше SMA 33, с 2022 по 2023 год")
     click(app, "Разобрать")
     click(app, "Запустить проверку")
     assert "Автопроверка расчёта не пройдена" in app.error[0].value and "капитал не совпал" in app.error[0].value
     assert not app.metric and not any("Вывод словами" in block.value for block in app.markdown)
+    click(app, "Перезапустить расчёт")
+    assert not app.error and any("Вывод словами" in block.value for block in app.markdown)
 
 
 def test_defaults_are_shown_and_bad_params_block_the_run(app):
