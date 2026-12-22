@@ -1,229 +1,174 @@
-"""Pinned MOEX ISS inputs and deterministic Q1 2024 preprocessing (stdlib)."""
+"""Дневные свечи акций TQBR из MOEX ISS с локальным кэшем в data/cache."""
+
 import argparse
 import csv
-import hashlib
-import io
 import json
+import logging
 import math
-import os
-import tempfile
-from datetime import datetime
+import ssl
+import time
+from datetime import date
 from pathlib import Path
-from urllib.request import Request, urlopen
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
+from .universe import STOCKS
+
+log = logging.getLogger(__name__)
+
+CACHE = Path(__file__).resolve().parents[1] / "data" / "cache"
+HISTORY_START = date(2018, 1, 1)
+CANDLES = "https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/{ticker}/candles.json"
+COLUMNS = ("date", "open", "high", "low", "close", "volume")
+# Кратности сплитов и консолидаций, которые встречались на Мосбирже.
+SPLIT_FACTORS = (2, 3, 4, 5, 10, 20, 25, 50, 100, 1000, 5000)
 
 
-ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data"
-FIELDS = ("board", "secid", "date", "begin", "end", "open", "high", "low", "close", "volume", "value")
-PRICES = ("open", "high", "low", "close")
+class DataError(ValueError):
+    pass
 
 
-def sha256(payload):
-    return hashlib.sha256(payload).hexdigest()
+# Сертификат ISS выпущен Russian Trusted Root CA (Минцифры), которого нет в хранилище Python.
+TLS = ssl.create_default_context()
+TLS.load_verify_locations(Path(__file__).with_name("certs") / "russian_trusted_root_ca.pem")
 
 
-def read_json(path):
-    return json.loads(path.read_text(encoding="utf-8"))
+def _download(url):
+    with urlopen(url, timeout=60, context=TLS) as response:
+        return json.load(response)
 
 
-def atomic_write(path, payload):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temp:
-        name = Path(temp.name)
+def _fetch_page(ticker, start, till, offset, attempts=6):
+    query = urlencode({"interval": 24, "from": start, "till": till, "start": offset, "iss.meta": "off",
+                       "candles.columns": "begin,open,high,low,close,volume"})
+    url = CANDLES.format(ticker=ticker) + "?" + query
+    for attempt in range(1, attempts + 1):
         try:
-            temp.write(payload)
-            temp.flush()
-        except BaseException:
-            name.unlink(missing_ok=True)
-            raise
-    try:
-        os.replace(name, path)
-    finally:
-        name.unlink(missing_ok=True)
+            return _download(url)["candles"]
+        except (OSError, ValueError, KeyError) as exc:
+            log.warning("ISS %s offset=%s, попытка %s: %s", ticker, offset, attempt, exc)
+            if attempt == attempts:
+                raise DataError(f"MOEX ISS не отвечает для {ticker}. Попробуйте позже.") from exc
+            time.sleep(2 * attempt)
 
 
-def checked_bytes(path, expected):
-    if not path.is_file():
-        raise ValueError(f"Файл {path.name} отсутствует. Восстановите срез: python -m moex_agent.data --fetch")
-    payload = path.read_bytes()
-    if sha256(payload) != expected:
-        raise ValueError(f"Ошибка SHA-256: {path.name}. Исходная версия отличается от закреплённой.")
-    return payload
-
-
-def table(payload, section):
-    rows = json.loads(payload)[section]
-    columns = rows["columns"]
-    if len(set(columns)) != len(columns):
-        raise ValueError(f"Повтор имён столбцов ISS в {section}")
-    return (dict(zip(columns, values, strict=True)) for values in rows["data"])
-
-
-def checked_quote(row):
-    for key in (*PRICES, "volume", "value"):
-        value = row[key]
-        if key == "value" and value is None:
-            continue
-        if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value):
-            raise ValueError(f"Некорректное число {key} за {row['date']}")
-        if value < 0 or (key in PRICES and value == 0):
-            raise ValueError(f"Знак {key} за {row['date']}")
-    if not (row["low"] <= min(row["open"], row["close"]) <=
-            max(row["open"], row["close"]) <= row["high"]):
-        raise ValueError(f"Нарушены границы OHLC за {row['date']}")
-
-
-def normalize(symbol, candles, history, calendar, scope):
-    first, last = scope["warmup_from"], scope["to"]
-    unique, reported = {}, {}
-    total = selected = duplicates = 0
-    for candle in table(candles, "candles"):
-        total += 1
-        begin = datetime.fromisoformat(candle["begin"])
-        day = begin.date().isoformat()
-        if not first <= day <= last:
-            continue
-        end = datetime.fromisoformat(candle["end"])
-        if end < begin or end.date() != begin.date():
-            raise ValueError(f"Недопустимые границы дневной свечи {day}")
-        selected += 1
-        row = {"board": scope["board"], "secid": symbol, "date": day}
-        row.update({key: candle.get(key) for key in FIELDS[3:]})
-        checked_quote(row)
-        if day in unique:
-            if unique[day] != row:
-                raise ValueError(f"Конфликт свечей {symbol} {day}")
-            duplicates += 1
-        unique[day] = row
-    for record in table(history, "history"):
-        day = record["TRADEDATE"]
-        if not first <= day <= last:
-            continue
-        if record["SECID"] != symbol or record["BOARDID"] != scope["board"]:
-            raise ValueError(f"Неверная бумага или режим торгов в history за {day}")
-        # The pinned history pages use TRADINGSESSION=3 (all sessions).
-        if record["TRADINGSESSION"] != 3:
-            raise ValueError(f"Неожиданная сессия ISS history за {day}")
-        quote = {key: record[key.upper()] for key in (*PRICES, "volume", "value")}
-        if day in reported and quote != reported[day]:
-            raise ValueError(f"Конфликт ISS history {day}")
-        reported[day] = quote
-    dates = sorted(unique)
-    if dates != calendar or sorted(reported) != calendar:
-        raise ValueError(f"Сессии {symbol} расходятся с календарём TQBR")
-    rows = [unique[d] for d in dates]
-    for row in rows:
-        if any(row[key] != value for key, value in reported[row["date"]].items() if key != "value" or row["value"] is not None):
-            raise ValueError(f"Свеча {symbol} {row['date']} расходится с независимой таблицей history")
-    for prev, current in zip(rows, rows[1:]):
-        # A large jump requires a new, explicitly reviewed version of the snapshot.
-        if max(abs(current[k] / prev["close"] - 1) for k in ("open", "close")) >= 0.15:
-            raise ValueError(f"Требуется проверка корпоративных событий {symbol} {current['date']}")
-    warmup = sum(d < scope["from"] for d in dates)
-    if warmup < max(scope["windows"]) - 1:
-        raise ValueError(f"Недостаточно сессий для прогрева {symbol}")
-    quality = {
-        "raw_candle_page_rows": total, "selected_before_dedup": selected, "identical_duplicates": duplicates,
-        "validated_rows": len(rows), "warmup_sessions": warmup, "report_sessions": len(rows)-warmup,
-        "first_session": dates[0], "last_session": dates[-1], "first_report_session": dates[warmup],
-        "cross_checked_with_history": len(reported), "missing_sessions": 0,
-        "flagged_absolute_gaps_or_close_moves_ge_15pct": 0,
-    }
-    return rows, quality
-
-
-def canonical_csv(rows):
-    output = io.StringIO(newline="")
-    writer = csv.DictWriter(output, fieldnames=FIELDS, lineterminator="\n")
-    writer.writeheader()
-    writer.writerows(rows)
-    return output.getvalue().encode("utf-8")
-
-
-def materialize(source, raw_dir=None, fetch=False):
-    dest = DATA / source["file"]
-    if dest.exists():
-        return checked_bytes(dest, source["sha256"])
-    if raw_dir is not None:
-        for name in (Path(source["file"]).name, Path(source["upstream_path"]).name):
-            candidate = raw_dir / name
-            if candidate.exists():
-                body = checked_bytes(candidate, source["sha256"])
-                atomic_write(dest, body)
-                return body
-    if not fetch:
-        return checked_bytes(dest, source["sha256"])
-    with urlopen(Request(source["url"], headers={"User-Agent": "MOEX-Strategy-Agent/1.0"}), timeout=20) as result:
-        payload = result.read()
-    if sha256(payload) != source["sha256"]:
-        raise ValueError(f"ISS вернул другую редакцию страницы {dest.name}; закреплённые данные не изменены")
-    atomic_write(dest, payload)
-    return payload
-
-
-def collect(raw_dir=None, fetch=False):
-    source_map = read_json(DATA / "sources.json")
-    scope = read_json(ROOT / "configs/scope.json")
-    calendar = read_json(DATA / "calendar.json")["sessions"]
-    result = {}
-    for symbol in scope["symbols"]:
-        pages = source_map["pages"][symbol]
-        candles = materialize(pages["candles"], raw_dir, fetch)
-        history = materialize(pages["history"], raw_dir, fetch)
-        rows, report = normalize(symbol, candles, history, calendar, scope)
-        result[symbol] = canonical_csv(rows), report
-    return result
-
-
-def prepare(raw_dir=None, fetch=False):
-    """Rebuild both immutable CSVs, verifying all inputs before replacing either."""
-    manifest = read_json(DATA / "manifest.json")
-    checked_bytes(DATA / "sources.json", manifest["sources_sha256"])
-    checked_bytes(DATA / "calendar.json", manifest["calendar_sha256"])
-    checked_bytes(ROOT / "configs/scope.json", manifest["scope_sha256"])
-    qualities = read_json(DATA / "quality.json")
-    result = collect(Path(raw_dir) if raw_dir else None, fetch)
-    for symbol, (payload, quality) in result.items():
-        if sha256(payload) != manifest["symbols"][symbol]["sha256"] or quality != qualities[symbol]:
-            raise ValueError(f"Предобработка {symbol} расходится с закреплённым результатом")
-    for symbol, (payload, _) in result.items():
-        atomic_write(DATA / manifest["symbols"][symbol]["file"], payload)
-    return {s: item[1] for s, item in result.items()}
-
-
-def load_bars(symbol, dataset="market"):
-    manifest = read_json(DATA / "manifest.json")
-    if symbol not in manifest["symbols"]:
-        raise ValueError(f"Недоступный инструмент {symbol}")
-    if dataset == "market":
-        meta = manifest["symbols"][symbol]
-    elif dataset == "fixture":
-        meta = manifest["fixtures"][symbol]
-    else:
-        raise ValueError(f"Неизвестный набор {dataset}")
-    body = checked_bytes(DATA / meta["file"], meta["sha256"])
-    reader = csv.DictReader(io.StringIO(body.decode("utf-8"), newline=""))
-    if tuple(reader.fieldnames or ()) != FIELDS:
-        raise ValueError("Некорректная схема CSV")
+def fetch(ticker, start, till):
+    """Все дневные свечи за [start, till] постранично."""
     rows = []
-    for row in reader:
-        if row["secid"] != symbol or row["board"] != meta["board"]:
-            raise ValueError("SECID/режим торгов не совпадает с манифестом")
-        for k in (*PRICES, "volume", "value"):
-            row[k] = float(row[k]) if row[k] else None
-        checked_quote(row)
-        rows.append(row)
-    return rows, dict(meta, symbol=symbol, dataset=dataset)
+    while True:
+        page = _fetch_page(ticker, start, till, len(rows))
+        columns = page["columns"]
+        batch = [dict(zip(columns, values)) for values in page["data"]]
+        rows.extend({"date": item["begin"][:10], "open": item["open"], "high": item["high"],
+                     "low": item["low"], "close": item["close"], "volume": item["volume"]}
+                    for item in batch)
+        if not batch:
+            return rows
+        log.info("ISS %s: %s свечей до %s", ticker, len(rows), rows[-1]["date"])
+
+
+def _cache_path(ticker):
+    return CACHE / f"{ticker}.csv"
+
+
+def read_cache(ticker):
+    path = _cache_path(ticker)
+    if not path.exists():
+        return []
+    with path.open(encoding="utf-8", newline="") as file:
+        return [{"date": row["date"], **{key: float(row[key]) for key in COLUMNS[1:]}}
+                for row in csv.DictReader(file)]
+
+
+def write_cache(ticker, rows):
+    CACHE.mkdir(parents=True, exist_ok=True)
+    temp = _cache_path(ticker).with_suffix(".tmp")
+    with temp.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=COLUMNS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    temp.replace(_cache_path(ticker))
+
+
+def update_cache(ticker, until=None):
+    """Докачать свечи после последней даты в кэше."""
+    until = until or date.today()
+    rows = read_cache(ticker)
+    start = date.fromisoformat(rows[-1]["date"]) if rows else HISTORY_START
+    if start >= until:
+        return rows
+    fresh = [row for row in fetch(ticker, start.isoformat(), until.isoformat())
+             if all(row[key] is not None for key in COLUMNS[1:]) and row["volume"] > 0]
+    merged = {row["date"]: row for row in rows}
+    merged.update({row["date"]: row for row in fresh})
+    rows = [merged[day] for day in sorted(merged)]
+    write_cache(ticker, rows)
+    return rows
+
+
+def _split_factor(ratio):
+    """Кратность сплита, если скачок цены на открытии ей соответствует, иначе None."""
+    for factor in SPLIT_FACTORS:
+        for value in (factor, 1 / factor):
+            if abs(math.log(ratio / value)) < 0.15:
+                return value
+    return None
+
+
+def adjust_splits(rows):
+    """Пересчитать цены до сплита в масштаб последних цен. Возвращает (свечи, список сплитов)."""
+    rows = [dict(row) for row in rows]
+    splits = []
+    for i in range(len(rows) - 1, 0, -1):
+        ratio = rows[i - 1]["close"] / rows[i]["open"]
+        if not (ratio > 1.8 or ratio < 0.55):
+            continue
+        factor = _split_factor(ratio)
+        if factor is None:
+            continue
+        splits.append({"date": rows[i]["date"], "factor": factor})
+        for row in rows[:i]:
+            for key in ("open", "high", "low", "close"):
+                row[key] /= factor
+            row["volume"] *= factor
+    return rows, sorted(splits, key=lambda item: item["date"])
+
+
+def load_bars(ticker, start, end, warmup=0, refresh=True):
+    """Свечи с start по end плюс warmup сессий перед start для прогрева индикаторов."""
+    rows = read_cache(ticker)
+    if refresh and (not rows or rows[-1]["date"] < end):
+        try:
+            rows = update_cache(ticker, min(date.fromisoformat(end), date.today()))
+        except DataError:
+            if not rows:
+                raise
+            log.warning("Использую кэш %s до %s: ISS недоступен", ticker, rows[-1]["date"])
+    if not rows:
+        raise DataError(f"Нет данных по {ticker}.")
+    rows, splits = adjust_splits(rows)
+    first = next((i for i, row in enumerate(rows) if row["date"] >= start), None)
+    if first is None or rows[first]["date"] > end:
+        raise DataError(f"По {ticker} нет торгов в периоде {start} - {end}. "
+                        f"Данные есть с {rows[0]['date']} по {rows[-1]['date']}.")
+    if first < warmup:
+        raise DataError(f"Для {ticker} не хватает истории до {start}: нужно {warmup} сессий, "
+                        f"есть {first}. Данные есть с {rows[0]['date']}.")
+    last = max(i for i, row in enumerate(rows) if row["date"] <= end)
+    bars = rows[first - warmup:last + 1]
+    return bars, {"ticker": ticker, "first_session": rows[first]["date"], "last_session": rows[last]["date"],
+                  "warmup": warmup, "splits": [s for s in splits if s["date"] <= rows[last]["date"]]}
+
+
+def main():
+    cli = argparse.ArgumentParser(description="Обновить кэш дневных свечей из MOEX ISS")
+    cli.add_argument("tickers", nargs="*", help="по умолчанию все акции из moex_agent/universe.py")
+    args = cli.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    for ticker in args.tickers or STOCKS:
+        rows = update_cache(ticker)
+        print(f"{ticker}: {len(rows)} сессий, {rows[0]['date']} - {rows[-1]['date']}")
 
 
 if __name__ == "__main__":
-    cli = argparse.ArgumentParser(description="Восстановление закреплённого среза ISS за I квартал 2024")
-    method = cli.add_mutually_exclusive_group()
-    method.add_argument("--fetch", action="store_true", help="при отсутствии страницы запросить её у ISS по URL из манифеста")
-    method.add_argument("--offline", action="store_true", help="проверить исходники и переcобрать оба CSV без сети")
-    cli.add_argument("--raw-dir", type=Path, help="папка с четырьмя страницами из источников манифеста")
-    args = cli.parse_args()
-    try:
-        print(json.dumps(prepare(args.raw_dir, args.fetch), ensure_ascii=False, indent=2))
-    except (ValueError, OSError, KeyError) as error:
-        cli.exit(1, f"Данные не подготовлены: {error}\n")
+    main()
