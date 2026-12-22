@@ -23,3 +23,35 @@ def test_rules_parser_quality_does_not_regress():
     assert summary["cases"] >= 100
     assert summary["exact_match_pct"] >= 95
     assert summary["dangerous_pct"] <= 2
+
+
+def test_eval_does_not_silently_substitute_rules(monkeypatch):
+    import pytest
+    monkeypatch.delenv("MOEX_LLM_BASE_URL", raising=False)
+    for mode in ("hybrid", "llm"):
+        with pytest.raises(ValueError, match="MOEX_LLM_BASE_URL"):
+            evaluate(mode, "challenge")
+
+
+def test_fallback_is_excluded_from_completed_model_cases(monkeypatch):
+    from moex_agent import evaluation, llm
+    monkeypatch.setenv("MOEX_LLM_BASE_URL", "http://localhost")
+    monkeypatch.setattr(evaluation, "load", lambda split: [{
+        "id": "fixed", "category": "price_ma", "history": ["Сбер SMA 20 за 2024"],
+        "split": split, "status": "ready", "rule": RULE,
+    }])
+
+    def timeout(*args, **kwargs):
+        raise llm.LLMError("timeout")
+
+    monkeypatch.setattr(llm, "chat_json", timeout)
+    summary, _ = evaluate("hybrid", "test")
+    assert summary["effective_modes"] == {"rules": 1}
+    assert summary["llm_failures"] == 1 and summary["exact"]["n"] == 1
+    assert summary["completed_in_mode"] == {"n": 0, "N": 0, "pct": None}
+
+
+def test_challenge_regression():
+    summary, rows = evaluate("rules", "challenge")
+    assert summary["exact"]["N"] == 50
+    assert [r["id"] for r in rows if not r["correct"]] == []

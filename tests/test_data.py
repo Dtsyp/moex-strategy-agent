@@ -32,3 +32,10 @@ def test_tickers_in_text():
     assert find_tickers("Проверь на Мосбирже Газпром нефть") == ["SIBN"]
     assert find_tickers("ММК и Магнит") == ["MAGN", "MGNT"]
     assert find_tickers("сбережения в деньгах") == []
+
+
+def test_warmup_larger_than_cache_is_a_data_error(tmp_path, monkeypatch):
+    monkeypatch.setattr(data, "CACHE", tmp_path)
+    data.write_cache("YDEX", [candle("2025-01-20", 111)])
+    with pytest.raises(data.DataError, match="Уменьшите окно"):
+        data.load_bars("YDEX", "2025-01-01", "2025-12-01", warmup=200, refresh=False)

@@ -175,3 +175,12 @@ def test_broken_candles_are_caught():
     broken = copy.deepcopy(bars)
     broken[200]["high"] = broken[200]["close"] * 0.9
     assert "данные Мосбиржи" in recheck(result, bars=broken)
+
+
+@pytest.mark.parametrize("key", ["sharpe", "cagr_pct", "volatility_pct", "win_rate_pct",
+                                 "best_trade_pct", "worst_trade_pct"])
+def test_corrupted_metric_fails_independent_check(key):
+    result = run(RULES[0])
+    strategy = copy.deepcopy(result["strategy"])
+    strategy["metrics"][key] += 1
+    assert "бэктест стратегии" in recheck(result, strategy=strategy)

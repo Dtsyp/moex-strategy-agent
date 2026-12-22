@@ -83,3 +83,42 @@ def test_defaults_are_shown_and_bad_params_block_the_run(app):
     app.run()
     assert "ниже уровня продажи" in app.error[0].value
     assert next(button for button in app.button if button.label == "Запустить проверку").disabled
+
+
+def test_new_input_invalidates_old_rule_and_result(app):
+    assert not app.selectbox
+    app.text_area(key="request").input("За 2024 Сбер, цена выше EMA 42")
+    click(app, "Разобрать")
+    previous = app.session_state.run_id
+    click(app, "Запустить проверку")
+    assert app.metric
+    app.text_area(key="request").input("Купи Роснефть ниже SMA 42")
+    click(app, "Разобрать")
+    assert not app.exception and app.warning
+    assert app.session_state.run_id != previous
+    assert not app.selectbox and not app.metric
+    assert all(button.label != "Запустить проверку" for button in app.button)
+    app.text_area(key="request").input("Роснефть за 2023")
+    click(app, "Разобрать")
+    request_id = app.session_state.run_id
+    assert not app.selectbox
+    app.text_input(key="answer").input("RSI 10, уровни 21 и 79").run()
+    assert app.session_state.run_id == request_id
+    assert app.session_state.f_ticker == "ROSN" and app.session_state.f_strategy == "rsi"
+    assert not app.exception
+
+
+def test_example_is_editable_and_manual_entry_is_explicit(app):
+    app.button(key="example_price_ma").click().run()
+    assert app.text_area(key="request").value and not app.selectbox
+    app.toggle(key="manual").set_value(True).run()
+    assert app.selectbox and not app.exception
+
+
+def test_cost_change_hides_previous_metrics(app):
+    app.text_area(key="request").input("НЛМК, SMA 33, 2023")
+    click(app, "Разобрать")
+    click(app, "Запустить проверку")
+    assert app.metric
+    next(i for i in app.number_input if "Комиссия" in i.label).set_value(.20).run()
+    assert not app.metric and not app.exception

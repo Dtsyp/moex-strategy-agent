@@ -3,7 +3,7 @@
 import logging
 import time
 
-from . import news, report
+from . import logs, news, report
 from .data import load_bars
 from .engine import Costs, backtest
 from .metrics import summarize
@@ -13,6 +13,7 @@ from .verify import verify
 log = logging.getLogger(__name__)
 
 
+@logs.stage("backtest")
 def run(rule, costs=Costs(), with_news=True, refresh=True):
     """Бэктест правила и удержания акции на тех же сессиях. Ошибки данных - DataError."""
     started = time.monotonic()

@@ -5,6 +5,7 @@ import sys
 
 from . import explain, logs
 from .data import DataError
+from .engine import Costs
 from .parser import parse
 from .strategies import describe
 from .workflow import run
@@ -18,6 +19,12 @@ def main(argv=None):
     cli.add_argument("--no-news", action="store_true", help="не искать новости")
     args = cli.parse_args(argv)
     logs.setup()
+    with logs.trace() as run_id:
+        print(f"ID запроса {run_id}")
+        return process(args)
+
+
+def process(args):
     history = [args.text]
     result = parse(history, args.mode)
     while result["status"] == "clarify":
@@ -33,10 +40,13 @@ def main(argv=None):
         print(note)
     rule = result["rule"]
     print(f"{describe(rule)} Период {rule['start']} - {rule['end']}.")
+    costs = Costs()
+    print(f"Капитал {costs.cash:g} ₽, комиссия {costs.fee:.2%}, проскальзывание {costs.slippage:.2%}. "
+          "Дивиденды не учтены. Сигнал по закрытию, исполнение на следующем открытии.")
     if not args.yes and input("Запустить? [Y/n] ").strip().lower() not in ("", "y", "д", "да"):
         return 1
     try:
-        result = run(rule, with_news=not args.no_news)
+        result = run(rule, costs=costs, with_news=not args.no_news)
     except DataError as exc:
         print(exc)
         return 1
@@ -60,7 +70,7 @@ def main(argv=None):
     print(out["text"])
     for move in facts["moves"]:
         for item in move.get("news") or []:
-            print(f"  {move['date']}: {item['title']} ({item['source']})")
+            print(f"  {item['date']}: {item['title']} ({item['source']}) {item['link']}")
     return 0
 
 

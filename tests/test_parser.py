@@ -184,3 +184,34 @@ def test_model_failure_falls_back_to_rules(monkeypatch):
     with patch.object(parser.llm, "chat_json", side_effect=parser.llm.LLMError("нет сети")):
         result = parse(["Сбер, SMA 20, 2024"], "hybrid", TODAY)
     assert result["status"] == "ready" and result["mode"] == "rules" and "нет сети" in result["llm_error"]
+
+
+@pytest.mark.parametrize("first, field, answer, expected", [
+    ("Сбер, SMA 18 за 2023 или 2024", "dates", "2024 год", {"start": "2024-01-01"}),
+    ("Сбер, SMA 18 за 31.02.2024–01.08.2024", "dates", "2025 год", {"end": "2025-12-31"}),
+    ("Татнефть по EMA 40 или SMA 18 за 2023", "strategy", "EMA 40", {"params": {"ma": "ema", "window": 40}}),
+    ("Лукойл, купить и держать со стопом", "exits", "стоп 6%", {"exits": {"stop_loss_pct": 6, "confirm": 1}}),
+])
+def test_clarification_replaces_only_ambiguous_field(first, field, answer, expected):
+    assert parse([first], "rules", TODAY)["missing"] == [field]
+    result = parse([first, answer], "rules", TODAY)
+    assert result["status"] == "ready", result
+    assert all(result["rule"][k] == v for k, v in expected.items())
+
+
+@pytest.mark.parametrize("text", [
+    "Сбер покупаю если цена < SMA 30",
+    "Магнит, купить на EMA 50 > EMA 20",
+    "GAZP, покупать если цена не ниже SMA 25",
+    "Сбер, держать на половину капитала при RSI < 22",
+])
+def test_guard_cannot_be_overridden_by_model(text, monkeypatch):
+    monkeypatch.setenv("MOEX_LLM_BASE_URL", "http://localhost")
+    with fake_model(model_answer(ticker="SBER", strategy="price_ma", params={"window": 30})):
+        assert parse([text], "hybrid", TODAY)["status"] == "unsupported"
+
+
+def test_spelled_window_and_previous_calendar_year():
+    result = parse(["Магнит выше ЕМА за сорок три дня за прошлый год"], "rules", TODAY)
+    assert result["rule"]["params"] == {"ma": "ema", "window": 43}
+    assert (result["rule"]["start"], result["rule"]["end"]) == ("2025-01-01", "2025-12-31")

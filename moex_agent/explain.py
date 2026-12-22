@@ -5,7 +5,7 @@ import logging
 import re
 from pathlib import Path
 
-from . import llm
+from . import logs, llm
 from .parser import MONTHS, month_index
 from .strategies import STOP_KEYS, count, describe, plural, sessions
 
@@ -145,6 +145,7 @@ def template(facts):
     return "\n\n".join(lines)
 
 
+@logs.stage("explain")
 def explain(facts, use_llm=False):
     """{"text", "source": template|llm, "problems"}: при нарушениях в ответе модели - шаблон.
 
@@ -163,7 +164,8 @@ def explain(facts, use_llm=False):
     for attempt in range(2):
         payload = model_input if attempt == 0 else {"факты": model_input, "ошибки_прошлой_попытки": first_problems}
         try:
-            answer = llm.chat_json(system, json.dumps(payload, ensure_ascii=False), SCHEMA, "explain", max_tokens=600)
+            answer = llm.chat_json(system, json.dumps(payload, ensure_ascii=False), SCHEMA, "explain", max_tokens=600,
+                                   attempt=attempt + 1)
             text = answer["text"].strip()
         except (llm.LLMError, KeyError, AttributeError) as exc:
             return {"text": fallback, "source": "template", "problems": [str(exc)], "retried": retried}
@@ -172,6 +174,6 @@ def explain(facts, use_llm=False):
             return {"text": text, "source": "llm", "problems": [], "retried": retried, "retry_problems": first_problems}
         if attempt == 0:
             retried, first_problems = True, problems
-            log.warning("пересказ модели не прошёл проверку, повторяю: %s", problems)
+            log.warning("Повтор объяснения, ошибок: %d", len(problems))
     return {"text": fallback, "source": "template", "problems": problems, "rejected": text,
             "retried": retried, "retry_problems": first_problems}

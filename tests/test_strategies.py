@@ -82,7 +82,7 @@ def test_warmup_is_enough_for_every_strategy():
 def test_description_is_human_readable():
     assert describe(rule("price_ma", window=50)) == (
         "Покупать Сбербанк (SBER), когда цена закрытия поднимается выше 50-дневной простой средней, "
-        "и продавать, когда опускается ниже.")
+        "и продавать при равенстве или снижении ниже неё.")
     assert "экспоненциальная" in describe(rule("ma_cross", ma="ema"))
     assert "максимума за 21 день" in describe(rule("breakout", entry=21))
     assert "Иначе" not in " ".join(describe(rule(kind)) for kind in STRATEGIES)

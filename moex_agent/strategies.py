@@ -181,10 +181,10 @@ def describe(rule):
     stock = f"{name(rule['ticker'])} ({rule['ticker']})"
     if rule["strategy"] == "price_ma":
         text = (f"Покупать {stock}, когда цена закрытия поднимается выше {p['window']}-дневной "
-                f"{MA_NAMES[p['ma']]} средней, и продавать, когда опускается ниже.")
+                f"{MA_NAMES[p['ma']]} средней, и продавать при равенстве или снижении ниже неё.")
     elif rule["strategy"] == "ma_cross":
         text = (f"Покупать {stock}, когда {p['fast']}-дневная {MA_NOMINATIVE[p['ma']]} средняя поднимается "
-                f"выше {p['slow']}-дневной, и продавать, когда опускается ниже.")
+                f"выше {p['slow']}-дневной, и продавать при равенстве или снижении ниже неё.")
     elif rule["strategy"] == "rsi":
         text = (f"Покупать {stock}, когда RSI({p['period']}) опускается ниже {p['buy_below']}, "
                 f"и продавать, когда поднимается выше {p['sell_above']}.")
