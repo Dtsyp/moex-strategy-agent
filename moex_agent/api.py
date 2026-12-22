@@ -58,6 +58,7 @@ class Calculation(Request):
     fee: float = Field(default=.0005, ge=0, le=.01)
     slippage: float = Field(default=.001, ge=0, le=.01)
     use_llm: bool = False
+    include_dividends: bool = Field(default=False, strict=True)
 
 
 def refresh(ticker, end):
@@ -113,13 +114,14 @@ def calculate(request: Calculation):
         try:
             rows = refresh(rule["ticker"], rule["end"])
             costs = Costs(request.cash, request.fee, request.slippage)
-            result = workflow.run(rule, costs, with_news=False, refresh=False)
+            result = workflow.run(rule, costs, with_news=False, refresh=False,
+                                  include_dividends=request.include_dividends)
             if result["verification"]["status"] != "passed":
                 raise HTTPException(409, "Независимая сверка не пройдена. Отчёт заблокирован.")
             message = explain.explain(result["facts"], use_llm=request.use_llm)
             return {**result, "run_id": request.run_id, "description": describe(rule),
                     "explanation": {"text": message["text"], "source": message["source"]},
-                    "cached_until": rows[-1]["date"], "dividends": False}
+                    "cached_until": rows[-1]["date"]}
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         finally:

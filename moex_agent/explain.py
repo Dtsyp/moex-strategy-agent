@@ -46,6 +46,9 @@ def facts_for_model(facts):
                      "win_rate_pct": one(s["win_rate_pct"])},
         "buy_hold": {"return_pct": one(b["return_pct"]), "max_drawdown_pct": one(b["max_drawdown_pct"])},
         "comparison": comparison(facts["difference_pp"]),
+        **({"gross_dividends_rub_without_reinvestment": {
+            "strategy": one(s["dividend_income"]), "buy_hold": one(b["dividend_income"])
+        }} if facts.get("dividends") else {}),
         **({"trades_by_exit_reason": facts["exit_counts"]} if "exit_counts" in facts else {}),
         "weak_spots": [{key: one(value) if isinstance(value, float) else value for key, value in spot.items()}
                        for spot in facts["weak_spots"]],
@@ -120,6 +123,10 @@ def template(facts):
         f"В акции стратегия была {pct(s['exposure_pct'])} времени, сделок {s['trades']}"
         + (f", прибыльных {pct(s['win_rate_pct'])}." if s["win_rate_pct"] is not None else "."),
     ]
+    if facts.get("dividends"):
+        lines.append(f"В результат включены дивиденды без налогов и реинвестирования. "
+                     f"По стратегии начислено {num(s['dividend_income'])} ₽, "
+                     f"при удержании {num(b['dividend_income'])} ₽.")
     if "exit_counts" in facts:
         lines.append(exit_line(facts["rule"], facts["exit_counts"]))
     for spot in facts["weak_spots"]:

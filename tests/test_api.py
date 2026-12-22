@@ -45,3 +45,18 @@ def test_news_sources(monkeypatch):
     fake = {"date": "2024-09-02", "source": "Источник", "link": "https://example.org"}
     monkeypatch.setattr(news, "headlines", lambda *a: [fake, {**fake, "date": "2024-09-06"}, {**fake, "source": ""}])
     assert client.get("/v1/news/SBER/2024-09-01", params={"run_id": "a"*32}).json() == [fake]
+
+
+def test_api_dividends_opt_in():
+    draft = client.post("/v1/parse", json={"history": ["Сбер, купить и держать с дивидендами в 2024 году"]}).json()
+    assert draft["include_dividends"]
+    body = dict(rule=draft["rule"], confirmed=True)
+    plain = client.post("/v1/backtest", json=body).json()
+    total = client.post("/v1/backtest", json={**body, "include_dividends": True}).json()
+    assert total["dividends"] and not plain["dividends"]
+    for key in ("strategy", "buy_hold"):
+        assert total[key]["fills"] == plain[key]["fills"]
+        extra = total[key]["metrics"]["final_equity"] - plain[key]["metrics"]["final_equity"]
+        assert extra == pytest.approx(total[key]["fills"][0]["qty"] * 33.3)
+    assert total["verification"]["status"] == "passed"
+    assert "дивиденды" in total["explanation"]["text"]

@@ -147,7 +147,7 @@ def reference_exits(rule, frame, first, base):
     return decisions.tolist(), reasons
 
 
-def reference_backtest(frame, first, decisions, costs):
+def reference_backtest(frame, first, decisions, costs, events=()):
     """Капитал по закрытым формулам: каждая сделка умножает деньги на
     open_выход * (1 - slip) * (1 - fee) / (open_вход * (1 + slip) * (1 + fee))."""
     period = frame.iloc[first:].reset_index(drop=True)
@@ -158,18 +158,32 @@ def reference_backtest(frame, first, decisions, costs):
     starts = np.flatnonzero(hold & ~np.r_[False, hold[:-1]])
     ends = np.flatnonzero(~hold & np.r_[False, hold[:-1]])
     equity = np.full(len(period), float(costs.cash))
+    # Вместо дневного реестра движка используем интервалы владения [вход, выход).
+    dates = period["date"].dt.strftime("%Y-%m-%d").tolist()
+    idx = {day: i for i, day in enumerate(dates)}
+    amounts = np.zeros(len(period))
+    quantities = np.zeros(len(period))
     money, trades = float(costs.cash), []
     for k, s in enumerate(starts):
         e = ends[k] if k < len(ends) else len(period)
         equity[s:e] = money * close[s:e] / buy[s]
+        earned = 0.0
+        for event in events:
+            if s <= idx.get(event["last_buy"], -1) < e:
+                i = idx[event["ex_date"]]
+                quantities[i] = money / buy[s]
+                amounts[i] = quantities[i] * event["rub_per_share"]
+                earned += amounts[i]
         if e < len(period):
             exit_money = money * sell[e] / buy[s]
-            trades.append(100 * (exit_money / money - 1))
+            trades.append(100 * ((exit_money + earned) / money - 1))
             money = exit_money
             equity[e:] = money
         else:
-            trades.append(100 * (equity[-1] / money - 1))
-    return {"equity": equity, "starts": starts, "ends": ends, "trades": trades}
+            trades.append(100 * ((equity[-1] + earned) / money - 1))
+    indices = [idx[event["ex_date"]] for event in events]
+    return {"equity": equity + amounts.cumsum(), "starts": starts, "ends": ends, "trades": trades,
+            "amounts": amounts[indices], "quantities": quantities[indices]}
 
 
 def reference_metrics(ref, in_market, initial, dates):
@@ -192,9 +206,16 @@ def reference_metrics(ref, in_market, initial, dates):
             "final_equity": float(values[-1])}
 
 
-def check_backtest(name, result, frame, first, decisions, costs):
+def check_backtest(name, result, frame, first, decisions, costs, events=()):
     problems = []
-    ref = reference_backtest(frame, first, decisions, costs)
+    ref = reference_backtest(frame, first, decisions, costs, events)
+    accruals = result.get("accruals", [])
+    if ([{k: row.get(k) for k in event} for event, row in zip(events, accruals)] != list(events)
+            or not _close([a.get("amount") for a in accruals], ref["amounts"])
+            or not _close([a.get("qty") for a in accruals], ref["quantities"])
+            or not _close(result.get("dividend_income", 0), ref["amounts"].sum())
+            or not _close(result["metrics"].get("dividend_income", 0), ref["amounts"].sum())):
+        problems.append(f"{name}: дивиденды не совпали с расчётом по интервалам владения")
     equity = [p["equity"] for p in result["equity"]]
     if [p["date"] for p in result["equity"]] != frame["date"].iloc[first:].dt.strftime("%Y-%m-%d").tolist():
         problems.append(f"{name}: даты кривой капитала не совпадают с сессиями периода")
@@ -241,7 +262,7 @@ def check_lookahead(rule, bars, first, decisions):
     return problems
 
 
-def verify(rule, bars, first, decisions, strategy, buy_hold, facts, costs):
+def verify(rule, bars, first, decisions, strategy, buy_hold, facts, costs, events=None):
     """bars - свечи вместе с разгонными, first - индекс первой сессии периода."""
     checks, warnings = [], []
 
@@ -267,10 +288,12 @@ def verify(rule, bars, first, decisions, strategy, buy_hold, facts, costs):
         signal_problems.append("причины выходов (тейк-профит, стоп) не совпали с независимым пересчётом")
     record("сигналы и выходы", signal_problems)
     record("без заглядывания в будущее", check_lookahead(rule, bars, first, decisions))
-    record("бэктест стратегии", check_backtest("стратегия", strategy, frame, first, decisions, costs))
-    record("бэктест удержания", check_backtest("удержание", buy_hold, frame, first, [True] * len(decisions), costs))
+    record("бэктест стратегии", check_backtest("стратегия", strategy, frame, first, decisions, costs, events or ()))
+    record("бэктест удержания", check_backtest("удержание", buy_hold, frame, first, [True] * len(decisions), costs, events or ()))
 
     fact_problems = []
+    if facts.get("dividends", False) != (events is not None):
+        fact_problems.append("режим дивидендов не соответствует расчёту")
     if facts["strategy"] != strategy["metrics"]:
         fact_problems.append("метрики стратегии в отчёте не те, что посчитаны")
     if facts["buy_hold"] != buy_hold["metrics"]:

@@ -17,6 +17,7 @@ def main(argv=None):
     cli.add_argument("--mode", choices=["rules", "llm", "hybrid"], default="hybrid")
     cli.add_argument("--yes", action="store_true", help="не спрашивать подтверждение правила")
     cli.add_argument("--no-news", action="store_true", help="не искать новости")
+    cli.add_argument("--no-dividends", action="store_true", help="считать только изменение цены и издержки")
     args = cli.parse_args(argv)
     logs.setup()
     with logs.trace() as run_id:
@@ -40,13 +41,18 @@ def process(args):
         print(note)
     rule = result["rule"]
     print(f"{describe(rule)} Период {rule['start']} - {rule['end']}.")
+    if args.no_dividends and result.get("include_dividends"):
+        print("Флаг --no-dividends противоречит описанию правила.")
+        return 1
+    include = result.get("include_dividends", not args.no_dividends)
     costs = Costs()
     print(f"Капитал {costs.cash:g} ₽, комиссия {costs.fee:.2%}, проскальзывание {costs.slippage:.2%}. "
-          "Дивиденды не учтены. Сигнал по закрытию, исполнение на следующем открытии.")
+          f"Дивиденды {'учтены без налогов и реинвестирования' if include else 'отключены'}. "
+          "Сигнал по закрытию, исполнение на следующем открытии.")
     if not args.yes and input("Запустить? [Y/n] ").strip().lower() not in ("", "y", "д", "да"):
         return 1
     try:
-        result = run(rule, costs=costs, with_news=not args.no_news)
+        result = run(rule, costs=costs, with_news=not args.no_news, include_dividends=include)
     except DataError as exc:
         print(exc)
         return 1
