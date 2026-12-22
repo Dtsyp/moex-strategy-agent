@@ -27,6 +27,7 @@ export type Bar = {
 }
 export type Costs = { cash: number; fee: number; slippage: number }
 export type Draft = {
+  include_dividends?: boolean
   run_id: string
   status: 'ready' | 'clarify' | 'unsupported' | 'error'
   mode: string
@@ -40,6 +41,7 @@ export type Draft = {
   llm_error?: string
 }
 type Metrics = {
+  dividend_income: number
   return_pct: number
   max_drawdown_pct: number
   trades: number
@@ -59,12 +61,21 @@ type Trade = {
   return_pct: number
 }
 type Portfolio = {
+  accruals: {
+    last_buy: string
+    ex_date: string
+    record_date: string
+    rub_per_share: number
+    qty: number
+    amount: number
+  }[]
   equity: { date: string; equity: number; in_market: boolean }[]
   trades: Trade[]
   metrics: Metrics
   fills: { date: string; side: 'buy' | 'sell'; price: number }[]
 }
 export type Report = {
+  dividends: boolean
   run_id: string
   rule: Rule
   description: string
@@ -77,6 +88,7 @@ export type Report = {
   explanation: { source: string; text: string | null }
   verification: { status: string; checks: { name: string; ok: boolean }[]; warnings: string[] }
   facts: {
+    dividends_until?: string
     sessions: number
     first_session: string
     last_session: string

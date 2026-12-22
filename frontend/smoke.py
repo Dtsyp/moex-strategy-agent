@@ -37,7 +37,11 @@ def check(page):
     assert result["rule"]["params"] == {"ma": "ema", "window": 27}
     assert result["rule"]["exits"]["stop_loss_pct"] == 3
     assert result["verification"]["status"] == "passed"
-    assert result["dividends"] is False
+    assert result["dividends"] is True
+    assert result["buy_hold"]["metrics"]["dividend_income"] > 0
+    click("Дивиденды")
+    page.get_by_role("columnheader", name="Экс-дата").wait_for()
+    click("График")
     for tab in ["Просадка, %", "Цена и сделки", "Показатели"]:
         click(tab)
     page.get_by_text("Коэффициент Шарпа").wait_for()
@@ -51,6 +55,11 @@ def check(page):
     assert "SBER" in page.locator(".editor .ant-select").first.inner_text()
     click("Подтвердить и запустить")
     page.get_by_text("SBER · Результат").wait_for()
+    page.get_by_role("switch", name="Учитывать дивиденды").click()
+    assert not page.locator(".report").count()
+    click("Подтвердить и запустить")
+    page.get_by_text("SBER · Результат").wait_for()
+    assert not page.get_by_role("tab", name="Дивиденды").count()
     page.set_viewport_size({"width": 390, "height": 844})
     page.get_by_text("Независимая сверка пройдена").scroll_into_view_if_needed()
     assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth")

@@ -79,7 +79,7 @@ const initial: Rule = {
 }
 const costDefault: Costs = { cash: 100000, fee: 0.0005, slippage: 0.001 }
 const key = 'moex-agent:history-v1'
-type Saved = { rule: Rule; costs: Costs; at: string; profit: number }
+type Saved = { dividends?: boolean; rule: Rule; costs: Costs; at: string; profit: number }
 function recent(): Saved[] {
   try {
     return JSON.parse(localStorage.getItem(key) || '[]')
@@ -157,6 +157,7 @@ function Workspace({
   const [draft, setDraft] = useState<Draft>()
   const [id, setId] = useState(makeId)
   const [costs, setCosts] = useState(costDefault)
+  const [dividends, setDividends] = useState(true)
   const [saved, setSaved] = useState(recent)
   const [modal, setModal] = useState('')
   const [mode, setMode] = useState('hybrid')
@@ -209,6 +210,7 @@ function Workspace({
       setHistory(turns)
       setDraft(data)
       setAnswer('')
+      if (data.include_dividends !== undefined) setDividends(data.include_dividends)
       if (data.rule) changeRule(data.rule)
     },
   })
@@ -220,6 +222,7 @@ function Workspace({
           rule,
           ...costs,
           confirmed: true,
+          include_dividends: dividends,
           use_llm: !!model && llm,
         })
       ).data,
@@ -230,6 +233,7 @@ function Workspace({
         {
           rule: r.rule,
           costs: r.costs,
+          dividends: r.dividends,
           at: new Date().toISOString(),
           profit: r.strategy.metrics.return_pct,
         },
@@ -546,6 +550,19 @@ function Workspace({
                   <SlidersOutlined /> {money(costs.cash)} · {num(costs.fee * 100)}% ·{' '}
                   {num(costs.slippage * 100)}% <EditOutlined />
                 </button>
+                <label className="flex dividend-switch">
+                  <span>Учитывать дивиденды</span>
+                  <Switch
+                    size="small"
+                    aria-label="Учитывать дивиденды"
+                    checked={dividends}
+                    onChange={(next) => {
+                      setDividends(next)
+                      setReport(undefined)
+                      run.reset()
+                    }}
+                  />
+                </label>
                 {err && <Alert type="error" title={failure(err)} />}
                 {busy && !online && (
                   <small>Сервер запускается. Первый запрос может занять около минуты.</small>
@@ -580,7 +597,7 @@ function Workspace({
                 )}
                 <small>
                   {manual ? 'Ручной ввод' : modes[draft?.mode || (model ? mode : 'rules')]} · Дневные
-                  свечи · Без дивидендов
+                  свечи · {dividends ? 'Без налогов и реинвестирования' : 'Без дивидендов'}
                 </small>
               </div>
             </ConfigProvider>
@@ -681,6 +698,7 @@ function Workspace({
               reset()
               edit(s.rule)
               setCosts(s.costs)
+              setDividends(s.dividends ?? false)
               setModal('')
             }}
           >
@@ -689,7 +707,7 @@ function Workspace({
             </b>{' '}
             {pct(s.profit)}
             <br />
-            {dt(s.rule.start)} — {dt(s.rule.end)}
+            {dt(s.rule.start)} — {dt(s.rule.end)} · {s.dividends ? 'С дивидендами' : 'Без дивидендов'}
           </button>
         ))}
         {!saved.length ? (
@@ -766,6 +784,7 @@ function Workspace({
           type="link"
           onClick={() => {
             setCosts(costDefault)
+            setDividends(true)
             setReport(undefined)
           }}
         >
@@ -788,8 +807,12 @@ function Workspace({
         </p>
         <p>
           Сигнал формируется на закрытии, исполнение происходит на следующем открытии. Сравнение с
-          удержанием использует те же издержки. Вся сумма участвует в покупке, лоты, налоги и дивиденды
-          не учитываются.
+          удержанием использует те же издержки. Лоты и налоги не учитываются.
+        </p>
+        <p>
+          Дивиденды начисляются по количеству акций на закрытии последнего дня покупки с правом на
+          выплату. На обеих кривых сумма появляется в первую сессию без дивиденда и не используется для
+          следующих покупок. Фактическая дата поступления денег может отличаться.
         </p>
         <p>
           Для средней нужны данные до первой сессии. У YDEX история начинается в июле 2024 года.
