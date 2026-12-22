@@ -1,0 +1,133 @@
+import axios from 'axios'
+import dayjs from 'dayjs'
+export type Stock = { name: string; first: string; last: string; prices: number[] }
+export type Spec = {
+  title: string
+  idea: string
+  example: string
+  params: Record<string, { label: string; low: number; high: number; default: number }>
+  defaults: Record<string, number | string>
+}
+export type Market = { stocks: Record<string, Stock>; strategies: Record<string, Spec> }
+export type Rule = {
+  ticker: string
+  start: string
+  end: string
+  strategy: string
+  params: Spec['defaults']
+  exits?: Record<string, number>
+}
+export type Bar = {
+  date: string
+  open: number
+  high: number
+  low: number
+  close: number
+  volume: number
+}
+export type Costs = { cash: number; fee: number; slippage: number }
+export type Draft = {
+  run_id: string
+  status: 'ready' | 'clarify' | 'unsupported' | 'error'
+  mode: string
+  rule?: Rule
+  description?: string
+  missing?: string[]
+  question?: string
+  message?: string
+  notes?: string[]
+  assumed?: string[]
+  llm_error?: string
+}
+type Metrics = {
+  return_pct: number
+  max_drawdown_pct: number
+  trades: number
+  final_equity: number
+  exposure_pct: number
+  win_rate_pct: number | null
+  cagr_pct: number | null
+  sharpe: number | null
+  volatility_pct: number
+}
+type Trade = {
+  entry_date: string
+  exit_date: string | null
+  entry_price: number
+  exit_price: number | null
+  reason: string
+  return_pct: number
+}
+type Portfolio = {
+  equity: { date: string; equity: number; in_market: boolean }[]
+  trades: Trade[]
+  metrics: Metrics
+  fills: { date: string; side: 'buy' | 'sell'; price: number }[]
+}
+export type Report = {
+  run_id: string
+  rule: Rule
+  description: string
+  bars: Bar[]
+  indicators: Record<string, (number | null)[]>
+  costs: Costs
+  strategy: Portfolio
+  buy_hold: Portfolio
+  cached_until: string
+  explanation: { source: string; text: string | null }
+  verification: { status: string; checks: { name: string; ok: boolean }[]; warnings: string[] }
+  facts: {
+    sessions: number
+    first_session: string
+    last_session: string
+    difference_pp: number
+    rule_warnings?: string[]
+    moves: { date: string; move_pct: number; in_market: boolean }[]
+  }
+}
+export type News = { source: string; link: string; date: string; title: string }
+export const server = axios.create({
+  baseURL:
+    import.meta.env.VITE_API_URL ||
+    (import.meta.env.DEV ? 'http://127.0.0.1:8090' : 'https://moex-strategy-api.onrender.com'),
+  timeout: 100000,
+})
+export const num = (n: number | null, d = 2) =>
+  n == null ? '—' : n.toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d })
+export const price = (n: number) => num(n, n < 1 ? 4 : n < 10 ? 3 : 2)
+export const money = (n: number) => num(n, 0) + ' ₽'
+export const pct = (n: number | null) => (n == null ? '—' : (n > 0 ? '+' : '') + num(n) + '%')
+export const dt = (day: string) => dayjs(day).format('DD.MM.YYYY')
+export const makeId = () => crypto.randomUUID().replaceAll('-', '')
+export const failure = (e: unknown) => {
+  const detail = axios.isAxiosError(e) ? e.response?.data?.detail : null
+  return typeof detail === 'string'
+    ? detail
+    : detail
+      ? 'Проверьте параметры правила и диапазоны значений.'
+      : 'Сервер расчёта не ответил. Повторите запрос чуть позже.'
+}
+export async function snapshot(ticker: string): Promise<Bar[]> {
+  const { data } = await axios.get<string>('./data/' + ticker + '.csv', { responseType: 'text' })
+  return data
+    .trim()
+    .split('\n')
+    .slice(1)
+    .map((line) => {
+      const [date, ...row] = line.split(',')
+      const [open, high, low, close, volume] = row.map(Number)
+      return { date, open, high, low, close, volume }
+    })
+}
+export const titles: Record<string, string> = {
+  price_ma: 'Цена и средняя',
+  ma_cross: 'Две средние',
+  rsi: 'RSI',
+  breakout: 'Пробой канала',
+  buy_hold: 'Купить и держать',
+}
+export const modes: Record<string, string> = {
+  rules: 'Правила',
+  hybrid: 'Правила + LLM',
+  llm: 'LLM с проверкой',
+}
