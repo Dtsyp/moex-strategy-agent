@@ -117,7 +117,7 @@ def template(facts):
                 f"хуже удержания на {num(-diff)} п.п." if diff < 0 else "сработала так же, как удержание.")
     lines = [
         f"С {facts['first_session']} по {facts['last_session']} ({sessions(facts['sessions'])}) стратегия "
-        f"дала {pct(s['return_pct'], True)}, простое удержание акции - {pct(b['return_pct'], True)}. "
+        f"дала {pct(s['return_pct'], True)}, удержание акции дало {pct(b['return_pct'], True)}. "
         f"Стратегия {relation}",
         f"Худшая просадка стратегии {pct(s['max_drawdown_pct'])}, у удержания {pct(b['max_drawdown_pct'])}. "
         f"В акции стратегия была {pct(s['exposure_pct'])} времени, сделок {s['trades']}"
@@ -135,7 +135,7 @@ def template(facts):
             lines.append(f"Самая глубокая просадка: с {spot['start']} по {spot['end']} капитал упал на "
                          f"{pct(spot['depth_pct'])} и {recovery}.")
         elif spot["kind"] == "lag":
-            lines.append(f"Сильнее всего стратегия отставала с {spot['start']} по {spot['end']}: акция дала "
+            lines.append(f"Сильнее всего стратегия отставала с {spot['start']} по {spot['end']}. За этот период удержание дало "
                          f"{pct(spot['buy_hold_pct'], True)}, стратегия {pct(spot['strategy_pct'], True)}.")
         else:
             closed = count(spot["closed"], "сделки", "сделок", "сделок")

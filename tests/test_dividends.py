@@ -1,6 +1,7 @@
 import pytest
 
-from moex_agent import data, dividends, engine, workflow
+from moex_agent import data, dividends, engine, explain, workflow
+from moex_agent.strategies import STRATEGIES
 from moex_agent.parser import parse
 from moex_agent.universe import STOCKS
 
@@ -96,3 +97,39 @@ def test_parse_accounting_separately_from_signals():
     assert parse([text + "с реинвестированием дивидендов"], "rules")["status"] == "unsupported"
     assert parse([text + "купить перед дивидендами"], "rules")["status"] == "unsupported"
     assert parse([text + "с дивидендами и без дивидендов"], "rules")["status"] == "clarify"
+
+
+@pytest.mark.parametrize("ticker,day", [
+    ("SNGS", "2025-12-02"), ("SIBN", "2025-10-08"), ("CHMF", "2022-11-28"), ("RUAL", "2025-05-18")
+])
+def test_equal_price_and_sma_does_not_buy_on_rounding_noise(ticker, day):
+    spec = {**rule(ticker, "2019-01-01", "2026-12-22"), "strategy": "price_ma"}
+    result = run(spec)
+    assert result["verification"]["status"] == "passed"
+    i = next(i for i, row in enumerate(result["bars"]) if row["date"] == day)
+    assert result["bars"][i]["close"] == result["indicators"]["SMA(20)"][i]
+    assert not result["strategy"]["equity"][i + 1]["in_market"]
+
+
+def test_dividend_report_lag_window_return_can_equal_overall_gap():
+
+    # На этом отрезке доходность отдельного окна и итоговая разница округляются до 34,0.
+    spec = {**rule("VTBR", "2019-01-01", "2026-12-22"), "strategy": "breakout"}
+    result = run(spec)
+    assert explain.explain(result["facts"])["text"]
+
+
+@pytest.mark.parametrize("ticker", sorted(STOCKS))
+@pytest.mark.parametrize("kind", sorted(STRATEGIES))
+def test_dividends_only_change_equity_and_returns(ticker, kind):
+    start = "2025-01-01" if ticker == "YDEX" else "2019-01-01"
+    spec = {**rule(ticker, start, dividends.COVERAGE_END), "strategy": kind}
+    plain = workflow.run(spec, with_news=False, refresh=False)
+    total = run(spec)
+    for result in (plain, total):
+        assert result["verification"]["status"] == "passed", result["verification"]
+    for key in ("strategy", "buy_hold"):
+        assert plain[key]["fills"] == total[key]["fills"]
+        extra = total[key]["metrics"]["dividend_income"]
+        assert total[key]["metrics"]["final_equity"] == pytest.approx(plain[key]["metrics"]["final_equity"] + extra)
+    assert explain.explain(total["facts"])["text"]

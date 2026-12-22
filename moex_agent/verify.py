@@ -63,7 +63,8 @@ def reference_indicators(rule, frame):
     def average(n):
         if p.get("ma") == "ema":
             return _seeded(close, n, 2 / (n + 1), close.iloc[:n].mean())
-        return close.rolling(n).mean()
+        # Восстанавливаем сумму в единицах точности свечи перед единственным делением.
+        return (close.rolling(n).sum() * 1_000_000).round() / (n * 1_000_000)
 
     if rule["strategy"] == "price_ma":
         return [average(p["window"])]
