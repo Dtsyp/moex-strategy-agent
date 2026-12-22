@@ -107,7 +107,7 @@ def update_cache(ticker, until=None):
 def load_bars(ticker, start, end, warmup=0, refresh=True):
     """Свечи с start по end плюс warmup сессий перед start для прогрева индикаторов.
 
-    ISS отдаёт свечи уже приведёнными к сплитам и консолидациям (VTBR, GMKN, TRNFP в 2024).
+    Используем цены ISS без дополнительной корректировки на корпоративные действия.
     """
     rows = read_cache(ticker)
     if refresh and (not rows or rows[-1]["date"] < end):
@@ -123,6 +123,9 @@ def load_bars(ticker, start, end, warmup=0, refresh=True):
     if first is None or rows[first]["date"] > end:
         raise DataError(f"По {ticker} нет торгов в периоде {start} - {end}. "
                         f"Данные есть с {rows[0]['date']} по {rows[-1]['date']}.")
+    if warmup >= len(rows):
+        raise DataError(f"Для {ticker} не хватает истории. Для прогрева нужно {warmup} сессий, "
+                        f"всего доступно {len(rows)}. Уменьшите окно индикатора.")
     if first < warmup:
         raise DataError(f"Для {ticker} не хватает истории до {start}: для индикатора нужно торговых дней до начала "
                         f"периода: {warmup}, есть: {first}. Самое раннее начало для этого правила - {rows[warmup]['date']}.")

@@ -8,6 +8,7 @@ import logging
 import re
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from datetime import date, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -68,5 +69,6 @@ def headlines(ticker, day):
 def attach(ticker, moves):
     """Добавить к каждому крупному движению ключ news: список заголовков или None."""
     with ThreadPoolExecutor(max_workers=4) as pool:
-        found = list(pool.map(lambda move: headlines(ticker, move["date"]), moves))
+        jobs = [pool.submit(copy_context().run, headlines, ticker, move["date"]) for move in moves]
+        found = [job.result() for job in jobs]
     return [{**move, "news": items} for move, items in zip(moves, found)]

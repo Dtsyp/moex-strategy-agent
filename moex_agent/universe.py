@@ -51,6 +51,7 @@ def find_tickers(text):
             found.append((match.start(), ticker))
     tickers = [ticker for _, ticker in sorted(found)]
     # «На Мосбирже» обычно означает площадку, а не акцию MOEX.
-    if len(tickers) > 1 and "MOEX" in tickers:
+    if len(tickers) > 1 and "MOEX" in tickers and re.search(
+            r"\bна\s+(?:мосбирже|московской бирже|moex)\b", text, re.IGNORECASE):
         tickers.remove("MOEX")
     return tickers

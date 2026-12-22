@@ -19,7 +19,7 @@ logs.setup()
 ASSUMED_LABELS = {"dates": "период: последние 3 года", "end_date": "конец периода: сегодня",
                   "strategy": "правило: купить и держать (в запросе названы только тейк-профит или стоп)",
                   "confirm": "стоп срабатывает по одному закрытию"}
-PARSE_MODES = {"hybrid": "Правила + модель", "rules": "Только правила", "llm": "Только модель"}
+PARSE_MODES = {"hybrid": "Правила + модель", "rules": "Только правила", "llm": "Модель с проверкой"}
 GREEN, RED, GREY = "#2e7d32", "#c62828", "#9e9e9e"
 
 
@@ -45,15 +45,21 @@ def set_form(rule, assumed=()):
 
 
 def handle_parse(history):
-    result = parse(history, st.session_state.get("parse_mode", "hybrid"))
+    st.session_state.result = None
+    with logs.trace(st.session_state.run_id):
+        result = parse(history, st.session_state.get("parse_mode", "hybrid"))
     st.session_state.history = history
     st.session_state.parsed = result
     if result["status"] == "ready":
         set_form(result["rule"], result["assumed"])
-        st.session_state.result = None
+
+
+def reset_request():
+    st.session_state.update(run_id=logs.new_id(), parsed=None, result=None, history=[], answer="", assumed=[])
 
 
 def on_submit_request():
+    reset_request()
     text = st.session_state.request.strip()
     if text:
         handle_parse([text])
@@ -69,8 +75,8 @@ def on_answer():
 
 
 def on_example(kind):
+    reset_request()
     st.session_state.request = STRATEGIES[kind].example
-    on_submit_request()
 
 
 def form_rule():
@@ -83,17 +89,14 @@ def form_rule():
             "end": st.session_state.f_end.isoformat(), "strategy": kind, "params": params, "exits": exits}
 
 
-@st.cache_data(show_spinner=False, max_entries=32)
 def run_backtest(rule, fee, slippage, cash):
-    return workflow.run(rule, Costs(cash=cash, fee=fee, slippage=slippage))
-
-
-@st.cache_data(show_spinner=False, max_entries=32)
-def explain_cached(facts, use_llm):
-    return explain.explain(facts, use_llm)
+    with logs.trace(st.session_state.run_id):
+        return workflow.run(rule, Costs(cash=cash, fee=fee, slippage=slippage))
 
 
 def init_state():
+    if "run_id" not in st.session_state:
+        reset_request()
     if "f_ticker" in st.session_state:
         return
     today = date.today()
@@ -102,15 +105,14 @@ def init_state():
     for kind in STRATEGIES:
         for key, value in defaults(kind).items():
             st.session_state.setdefault(f"p_{kind}_{key}", value)
-    st.session_state.update(history=[], parsed=None, result=None, request="", answer="")
 
 
 def sidebar():
     with st.sidebar:
         st.header("Настройки")
         if llm.configured():
-            st.radio("Как разбирать фразу", list(PARSE_MODES), format_func=PARSE_MODES.get, key="parse_mode",
-                     help="Правила разбирают типовые формулировки без ошибок в цифрах. Модель понимает "
+            st.radio("Как разбирать фразу", list(PARSE_MODES), format_func=PARSE_MODES.get, key="parse_mode", on_change=reset_request,
+                     help="Правила ищут названия, числа и условия. Модель разбирает "
                           "свободный текст, но её ответ сверяется с вашей фразой.")
             st.toggle("Пересказ отчёта моделью", key="llm_explain",
                       help="Модель пересказывает факты своими словами. Текст проверяется: числа и даты только "
@@ -130,29 +132,7 @@ def sidebar():
     return fee, slippage, float(cash)
 
 
-def intro():
-    st.title("Проверка торгового правила на истории акций Мосбиржи")
-    st.markdown(
-        "Опишите правило обычными словами, например *«держи Сбер, пока цена выше 50-дневной средней»*. "
-        "Приложение переведёт фразу в точные параметры, покажет их для проверки, прогонит правило "
-        "на дневных ценах Мосбиржи и сравнит с простым удержанием той же акции.")
-    with st.expander("Зачем это нужно и как пользоваться результатом"):
-        st.markdown(
-            "Правило вроде «держать, пока цена выше средней» звучит разумно, но без проверки неясно, "
-            "помогало ли оно на самом деле. Отчёт отвечает на четыре вопроса:\n"
-            "1. **Обогнало ли правило простое удержание акции?** Если нет, проще было купить и держать.\n"
-            "2. **Какой ценой?** Просадка, время без акции, число ложных покупок.\n"
-            "3. **Где правило было слабым?** Периоды, когда оно теряло или отставало, видно по датам.\n"
-            "4. **Что происходило в дни самых сильных движений?** Были ли вы в акции и какие новости "
-            "выходили рядом. Новости - контекст для своего анализа, а не объяснение причин.\n\n"
-            "Так можно быстро отсеять идеи, которые на истории не работали, и понять характер тех, что "
-            "работали. Прошлое не гарантирует будущего: это инструмент проверки идей, а не сигнал к сделке.")
-
-
 def strategy_cards():
-    st.subheader("1. Опишите правило")
-    st.caption("Пять видов правил, к любому можно добавить тейк-профит и стоп (в процентах или рублях). "
-               "Покупка всегда на весь капитал, без шортов и плеча.")
     items = list(STRATEGIES.items())
     cells = [column for _ in range(0, len(items), 3) for column in st.columns(3)]
     for column, (kind, spec) in zip(cells, items):
@@ -164,18 +144,22 @@ def strategy_cards():
 
 
 def request_block():
-    st.text_area("Ваше правило", key="request", height=80,
+    st.text_area("Ваше правило", key="request", height=92, on_change=reset_request,
                  placeholder="Например: Лукойл, покупать когда RSI ниже 30, продавать выше 70, с 2022 по 2024 год")
     st.button("Разобрать", type="primary", on_click=on_submit_request)
+    with st.expander("Примеры для пяти типов стратегий"):
+        strategy_cards()
     parsed = st.session_state.parsed
     if not parsed:
         return
+    st.caption(f"ID запроса {st.session_state.run_id} · {PARSE_MODES[parsed['mode']]}")
     if parsed.get("llm_error"):
-        st.caption(f"Модель не ответила, фраза разобрана правилами: {parsed['llm_error']}")
+        st.caption(f"Ошибка модели при разборе. {parsed['llm_error']}")
     if parsed["status"] == "clarify":
         st.info(parsed["question"])
         st.text_input("Ответ", key="answer", on_change=on_answer,
                       placeholder="Например: Сбербанк" if "ticker" in parsed["missing"] else
+                      "Например: стоп 5%" if "exits" in parsed["missing"] else
                       "Например: с 2022 по 2026" if "dates" in parsed["missing"] else "Например: RSI")
     elif parsed["status"] == "unsupported":
         st.warning(parsed["message"])
@@ -193,7 +177,7 @@ def request_block():
 
 
 def confirmation_card():
-    st.subheader("2. Проверьте правило")
+    st.subheader("Параметры расчёта")
     with st.container(border=True):
         left, middle, right, far = st.columns([2, 2, 1, 1])
         left.selectbox("Акция", list(STOCKS), key="f_ticker", format_func=lambda t: f"{name(t)} ({t})")
@@ -390,8 +374,13 @@ def moves_block(facts):
 def explanation_block(facts):
     st.markdown("#### Вывод словами")
     use_llm = bool(st.session_state.get("llm_explain")) and llm.configured()
-    with st.spinner("Модель пишет пересказ..." if use_llm else "Собираю вывод..."):
-        out = explain_cached(facts, use_llm)
+    # Не отправлять данные повторно при каждом обновлении интерфейса.
+    cache = st.session_state.result.setdefault("explanations", {})
+    key = (use_llm, llm.model_name())
+    if key not in cache:
+        with logs.trace(st.session_state.run_id), st.spinner("Готовим пояснение"):
+            cache[key] = explain.explain(facts, use_llm)
+    out = cache[key]
     if out["text"] is None:
         st.error("Вывод словами не прошёл автопроверку и не показывается: " + "; ".join(out["problems"]))
         return
@@ -415,14 +404,13 @@ def assumptions(run):
     costs = run["costs"]
     with st.expander("Как считается и чего расчёт не учитывает"):
         st.markdown(
-            "- Данные: дневные свечи режима TQBR с Мосбиржи (ISS), цены приведены к сплитам.\n"
+            "- Данные: дневные свечи режима TQBR с Мосбиржи (ISS), без дополнительной корректировки цен.\n"
             "- Решение принимается после закрытия дня, сделка исполняется на открытии следующего, "
             "поэтому правило не подглядывает в будущее.\n"
             f"- Комиссия {fmt(costs.fee * 100, 2)} и проскальзывание {fmt(costs.slippage * 100, 2)} на каждую сделку. "
             "Налоги не учитываются.\n"
             "- Покупка всегда на весь капитал, продажа - всей позиции. Пока акция продана, деньги лежат без процентов.\n"
-            "- Дивиденды не учитываются ни у стратегии, ни у удержания. Для бумаг с высокими дивидендами "
-            "удержание на деле выгоднее, чем в отчёте.\n"
+            "- Дивиденды не включены в результат обеих стратегий. Сравнение отражает только изменение цен и издержки.\n"
             "- Индикаторы считаются с запасом истории до начала периода, чтобы сигнал был с первого дня.")
 
 
@@ -433,7 +421,6 @@ def verification_block(verification, rule, fee, slippage, cash):
         st.error("Автопроверка расчёта не пройдена, поэтому отчёт не показывается. Подробности записаны в "
                  "logs/app.log.\n\n" + "\n".join(f"- **{c['name']}**: {c['detail']}" for c in checks if not c["ok"]))
         if rule and st.button("Перезапустить расчёт", key="retry_backtest"):
-            run_backtest.clear()
             try:
                 with st.spinner("Перезапускаю расчёт..."):
                     st.session_state.result = run_backtest(rule, fee, slippage, cash)
@@ -453,7 +440,7 @@ def verification_block(verification, rule, fee, slippage, cash):
 
 
 def results(fee, slippage, cash, rule):
-    st.subheader("3. Результат")
+    st.subheader("Результат")
     if st.button("Запустить проверку", type="primary", disabled=rule is None):
         try:
             with st.spinner("Загружаю цены и считаю..."):
@@ -466,14 +453,17 @@ def results(fee, slippage, cash, rule):
         st.caption("Здесь появится отчёт после запуска.")
         return
     facts = run["facts"]
-    if rule and run["rule"] != validate_rule(rule):
+    if not rule or run["rule"] != validate_rule(rule) or run["costs"] != Costs(cash, fee, slippage):
         st.info("Параметры в карточке изменились. Нажмите «Запустить проверку», чтобы пересчитать.")
+        return
     if not verification_block(run["verification"], rule, fee, slippage, cash):
         return
     st.markdown(f"**{describe(run['rule'])}** Период {facts['first_session']} - {facts['last_session']}, "
                 f"{sessions(facts['sessions'])}.")
     for warning in facts.get("rule_warnings", []):
         st.warning(warning)
+    st.caption(f"Комиссия {fmt(fee * 100, 2)}, проскальзывание {fmt(slippage * 100, 2)} на каждую операцию. "
+               "Дивиденды и налоги не учтены.")
     metrics_block(facts)
     price, capital, deals = st.tabs(["Цена и сигналы", "Капитал: стратегия и удержание", "Сделки"])
     with price:
@@ -491,8 +481,14 @@ def results(fee, slippage, cash, rule):
 
 init_state()
 costs = sidebar()
-intro()
-strategy_cards()
-request_block()
+st.title("Бэктест на акциях Мосбиржи")
+st.caption("Дневные свечи TQBR · 24 акции · сравнение с покупкой и удержанием")
+manual = st.toggle("Задать параметры вручную", key="manual", on_change=reset_request)
+if manual:
+    st.caption(f"ID запроса {st.session_state.run_id} · ручной ввод")
+else:
+    request_block()
+    if not st.session_state.parsed or st.session_state.parsed["status"] != "ready":
+        st.stop()
 confirmed = confirmation_card()
 results(*costs, confirmed)

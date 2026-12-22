@@ -172,10 +172,21 @@ def reference_backtest(frame, first, decisions, costs):
     return {"equity": equity, "starts": starts, "ends": ends, "trades": trades}
 
 
-def reference_metrics(equity, in_market, initial):
+def reference_metrics(ref, in_market, initial, dates):
+    equity = ref["equity"]
     values = np.r_[initial, equity]
     peaks = np.maximum.accumulate(values)
+    daily = np.diff(values) / values[:-1]
+    sigma = float(np.std(daily, ddof=1)) if len(daily) > 1 else 0.0
+    years = (dates.iloc[-1] - dates.iloc[0]).days / 365.25
+    closed = np.asarray(ref["trades"][:len(ref["ends"])])
     return {"return_pct": 100 * (values[-1] / initial - 1),
+            "cagr_pct": 100 * ((values[-1] / initial) ** (1 / years) - 1) if years >= 0.5 else None,
+            "volatility_pct": 100 * sigma * np.sqrt(252),
+            "sharpe": np.mean(daily) * np.sqrt(252) / sigma if sigma else None,
+            "win_rate_pct": 100 * np.mean(closed > 0) if len(closed) else None,
+            "best_trade_pct": max(ref["trades"], default=None),
+            "worst_trade_pct": min(ref["trades"], default=None),
             "max_drawdown_pct": 100 * float(np.max(1 - values / peaks)),
             "exposure_pct": 100 * float(np.mean(in_market)),
             "final_equity": float(values[-1])}
@@ -204,7 +215,7 @@ def check_backtest(name, result, frame, first, decisions, costs):
     if not _close([t["return_pct"] for t in result["trades"]], ref["trades"]):
         problems.append(f"{name}: доходность сделок не совпала с независимым пересчётом")
     metrics = result["metrics"]
-    for key, value in reference_metrics(ref["equity"], decisions, result["initial"]).items():
+    for key, value in reference_metrics(ref, decisions, costs.cash, frame["date"].iloc[first:]).items():
         if not _close(metrics[key], value):
             problems.append(f"{name}: метрика {key} = {metrics[key]}, независимо {value}")
     if metrics["trades"] != len(ref["starts"]):
@@ -248,10 +259,9 @@ def verify(rule, bars, first, decisions, strategy, buy_hold, facts, costs):
                                    for a, b in zip(engine_lines, lines))
            else ["индикатор не совпал с независимым пересчётом на pandas"])
 
-    engine_frame_lines = [pd.Series(line, dtype=float) for line in engine_lines]
-    base = reference_decisions(rule, frame, engine_frame_lines, first)
+    base = reference_decisions(rule, frame, lines, first)
     expected, expected_reasons = reference_exits(rule, frame, first, base)
-    signal_problems = [] if expected == decisions else ["решения не совпали с независимым пересчётом по тем же индикаторам"]
+    signal_problems = [] if expected == decisions else ["решения не совпали с независимым пересчётом по индикаторам pandas"]
     reasons = {t["exit_date"]: t.get("reason") for t in strategy["trades"] if t.get("reason") in ("тейк-профит", "стоп")}
     if reasons != expected_reasons:
         signal_problems.append("причины выходов (тейк-профит, стоп) не совпали с независимым пересчётом")
