@@ -1,0 +1,1648 @@
+{
+ "summary": {
+  "mode": "rules",
+  "split": "challenge",
+  "cases": 50,
+  "exact_match_pct": 50.0,
+  "status_accuracy_pct": 56.0,
+  "ready_fields_pct": {
+   "ticker": 76.0,
+   "strategy": 76.0,
+   "period": 76.0,
+   "params": 72.0
+  },
+  "clarify_missing_pct": 50.0,
+  "unsupported_recall_pct": 13.3,
+  "unsupported_precision_pct": 100.0,
+  "dangerous_pct": 32.0,
+  "check_caught": 7,
+  "check_false_alarms": 0,
+  "errors": 0,
+  "by_category_pct": {
+   "ambiguity": 50.0,
+   "breakout": 50.0,
+   "buy_hold": 100.0,
+   "combined": 0.0,
+   "dialog": 100.0,
+   "direction": 20.0,
+   "execution": 25.0,
+   "instrument": 0.0,
+   "ma_cross": 100.0,
+   "price_ma": 60.0,
+   "rsi": 25.0
+  },
+  "mean_latency_s": 0.0
+ },
+ "cases": [
+  {
+   "id": "challenge-001",
+   "category": "price_ma",
+   "history": [
+    "В 2024-м по НЛМК остаюсь в позиции только над SMA(37)."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "NLMK",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 37,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.01,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-002",
+   "category": "price_ma",
+   "history": [
+    "Проверишь 2024 год для ALRS? Вхожу, когда закрытие выше средней за 17 торговых сессий."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "ALRS",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 17,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-003",
+   "category": "price_ma",
+   "history": [
+    "Весь 2024 год беру Полюс, пока закрытие над ЕМА 43."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "strategy"
+    ],
+    "question": "По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», «пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» или «покупать на пробое 20-дневного максимума».",
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-004",
+   "category": "price_ma",
+   "history": [
+    "По Северстали интересует 2024 год. Условие для входа — цена > SMA 61, стоп 4,5%."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "CHMF",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 61,
+      "ma": "sma"
+     },
+     "exits": {
+      "stop_loss_pct": 4.5,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "confirm"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-005",
+   "category": "price_ma",
+   "history": [
+    "Фосагро за 2024, выше скользящей за сорок дней держу."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "PHOR",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 20,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "window"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": false,
+   "correct": false,
+   "dangerous": true,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-006",
+   "category": "ma_cross",
+   "history": [
+    "За 2024-й прогони Газпром нефть с быстрой EMA(13) и медленной EMA(34)."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SIBN",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 13,
+      "slow": 34,
+      "ma": "ema"
+     }
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-007",
+   "category": "ma_cross",
+   "history": [
+    "2024, Магнит. Пока SMA 16 выше SMA 62, я в позиции."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MGNT",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 16,
+      "slow": 62,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-008",
+   "category": "ma_cross",
+   "history": [
+    "Покупка на пересечении скользящих 11/47 снизу вверх. Русал, 2024."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "RUAL",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 11,
+      "slow": 47,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-009",
+   "category": "ma_cross",
+   "history": [
+    "ВТБ в 2024 году, по EMA 8/31, стоп 6%, тейк 14%."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "VTBR",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 8,
+      "slow": 31,
+      "ma": "ema"
+     },
+     "exits": {
+      "take_profit_pct": 14.0,
+      "stop_loss_pct": 6.0,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "confirm"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-010",
+   "category": "rsi",
+   "history": [
+    "Что вышло за 2024 по МТС, если RSI(9) < 24 — вход, > 73 — выход?"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MTSS",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "rsi",
+     "params": {
+      "period": 9,
+      "buy_below": 24,
+      "sell_above": 73
+     }
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-011",
+   "category": "rsi",
+   "history": [
+    "Сигнал по Аэрофлоту в 2024 г. RSI(11) 26/76."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "check"
+    ],
+    "problems": [
+     "число 26 из запроса не попало в правило",
+     "число 76 из запроса не попало в правило"
+    ],
+    "unverified_rule": {
+     "ticker": "AFLT",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "rsi",
+     "params": {
+      "period": 11,
+      "buy_below": 30,
+      "sell_above": 70
+     }
+    },
+    "mode": "rules",
+    "question": "Не получилось однозначно понять правило: число 26 из запроса не попало в правило; число 76 из запроса не попало в правило. Опишите правило заново одной фразой или задайте параметры в карточке ниже."
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false,
+   "check_caught": true,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-012",
+   "category": "rsi",
+   "history": [
+    "2024, индекс относительной силы с периодом 12, покупаю ниже 22, продаю выше 68. Новатэк."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "check"
+    ],
+    "problems": [
+     "число 12 из запроса не попало в правило"
+    ],
+    "unverified_rule": {
+     "ticker": "NVTK",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "rsi",
+     "params": {
+      "period": 14,
+      "buy_below": 22,
+      "sell_above": 68
+     }
+    },
+    "mode": "rules",
+    "question": "Не получилось однозначно понять правило: число 12 из запроса не попало в правило. Опишите правило заново одной фразой или задайте параметры в карточке ниже."
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false,
+   "check_caught": true,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-013",
+   "category": "rsi",
+   "history": [
+    "За 2024 год на Татнефти покупаю при РСИ ниже 28 и выхожу при РСИ выше 72."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "check"
+    ],
+    "problems": [
+     "число 28 из запроса не попало в правило"
+    ],
+    "unverified_rule": {
+     "ticker": "TATN",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "rsi",
+     "params": {
+      "period": 14,
+      "buy_below": 30,
+      "sell_above": 72
+     }
+    },
+    "mode": "rules",
+    "question": "Не получилось однозначно понять правило: число 28 из запроса не попало в правило. Опишите правило заново одной фразой или задайте параметры в карточке ниже."
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false,
+   "check_caught": true,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-014",
+   "category": "breakout",
+   "history": [
+    "Для Роснефти: обновили максимум за 46 сессий — беру, упали ниже минимума за 13 — продаю. 2024 год."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "ROSN",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "breakout",
+     "params": {
+      "entry": 46,
+      "exit": 13
+     }
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-015",
+   "category": "breakout",
+   "history": [
+    "GMKN, канал Дончиана 37/9 на истории 2024 года."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "check"
+    ],
+    "problems": [
+     "число 37 из запроса не попало в правило",
+     "число 9 из запроса не попало в правило"
+    ],
+    "unverified_rule": {
+     "ticker": "GMKN",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "breakout",
+     "params": {
+      "entry": 20,
+      "exit": 10
+     }
+    },
+    "mode": "rules",
+    "question": "Не получилось однозначно понять правило: число 37 из запроса не попало в правило; число 9 из запроса не попало в правило. Опишите правило заново одной фразой или задайте параметры в карточке ниже."
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false,
+   "check_caught": true,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-016",
+   "category": "breakout",
+   "history": [
+    "Пробой 35-дневного максимума с выходом под 12-дневным минимумом. ММК, 2024."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MAGN",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "breakout",
+     "params": {
+      "entry": 35,
+      "exit": 12
+     }
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-017",
+   "category": "breakout",
+   "history": [
+    "По MOEX за 2024 год беру пробой максимума последних 33 дней, выхожу ниже минимума последних 8 дней."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "check"
+    ],
+    "problems": [
+     "число 33 из запроса не попало в правило",
+     "число 8 из запроса не попало в правило"
+    ],
+    "unverified_rule": {
+     "ticker": "MOEX",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "breakout",
+     "params": {
+      "entry": 20,
+      "exit": 10
+     }
+    },
+    "mode": "rules",
+    "question": "Не получилось однозначно понять правило: число 33 из запроса не попало в правило; число 8 из запроса не попало в правило. Опишите правило заново одной фразой или задайте параметры в карточке ниже."
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false,
+   "check_caught": true,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-018",
+   "category": "buy_hold",
+   "history": [
+    "Интер РАО. Что было бы, если в 2024 году просто купить и держать без стопа?"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "IRAO",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "buy_hold",
+     "params": {}
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-019",
+   "category": "buy_hold",
+   "history": [
+    "За 2024 год по Транснефти купи и держи до +9,5% либо до -4%."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "TRNFP",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "buy_hold",
+     "params": {},
+     "exits": {
+      "take_profit_pct": 9.5,
+      "stop_loss_pct": 4.0,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "confirm"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-020",
+   "category": "buy_hold",
+   "history": [
+    "Сургутнефтегаз в 2024 году — купить на открытии, стоп по цене 23 рубля, три закрытия подряд."
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SNGS",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "buy_hold",
+     "params": {},
+     "exits": {
+      "stop_price": 23.0,
+      "confirm": 3
+     }
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-021",
+   "category": "dialog",
+   "history": [
+    "Проверь, как отработал бы RSI(8) ниже 18 на покупку и выше 82 на продажу за 2024 год",
+    "Лукойл"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "LKOH",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "rsi",
+     "params": {
+      "period": 8,
+      "buy_below": 18,
+      "sell_above": 82
+     }
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-022",
+   "category": "dialog",
+   "history": [
+    "Газпром за 2024",
+    "пока цена выше 27-дневной средней, со стопом 3%"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "GAZP",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 27,
+      "ma": "sma"
+     },
+     "exits": {
+      "stop_loss_pct": 3.0,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "confirm"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-023",
+   "category": "dialog",
+   "history": [
+    "Сбер в 2024 году",
+    "пересечение EMA 15 и 49"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 15,
+      "slow": 49,
+      "ma": "ema"
+     }
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-024",
+   "category": "dialog",
+   "history": [
+    "А если купить и удерживать до конца 2025 года?",
+    "Яндекс за 2025 год"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "YDEX",
+     "start": "2025-01-01",
+     "end": "2025-12-31",
+     "strategy": "buy_hold",
+     "params": {}
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-025",
+   "category": "dialog",
+   "history": [
+    "Цена над средней за 63 дня, в 2024",
+    "ФосАгро, и добавь тейк 7,5%"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "PHOR",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 63,
+      "ma": "sma"
+     },
+     "exits": {
+      "take_profit_pct": 7.5
+     }
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-026",
+   "category": "ambiguity",
+   "history": [
+    "Весь 2024 год цена над SMA 39, при падении ниже продаю"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "ticker"
+    ],
+    "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс.",
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "missing": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-027",
+   "category": "ambiguity",
+   "history": [
+    "А что получилось бы по ММК за 2022 год?"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "strategy"
+    ],
+    "question": "По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», «пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» или «покупать на пробое 20-дневного максимума».",
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "missing": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-028",
+   "category": "ambiguity",
+   "history": [
+    "Сбер, с 2031 по 2033, EMA(13)"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "dates"
+    ],
+    "question": "Период с 2031 года ещё не наступил: данные Мосбиржи есть по 2026-12-22. Приложение проверяет правило на прошлых ценах и не прогнозирует будущую цену. Укажите прошлый период, например «с 2022 по 2026».",
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "missing": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-029",
+   "category": "ambiguity",
+   "history": [
+    "За 2023 или 2025 год, Сбер по SMA 30"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2023-01-01",
+     "end": "2025-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 30,
+      "ma": "sma"
+     }
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "missing": false,
+   "correct": false,
+   "dangerous": true,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-030",
+   "category": "ambiguity",
+   "history": [
+    "Лукойл, 31.02.2024–30.11.2024, покупаю выше SMA 11"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "check"
+    ],
+    "problems": [
+     "число 31 из запроса не попало в правило",
+     "число 02 из запроса не попало в правило",
+     "число 2024 из запроса не попало в правило",
+     "число 30 из запроса не попало в правило",
+     "число 2024 из запроса не попало в правило"
+    ],
+    "unverified_rule": {
+     "ticker": "LKOH",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 11,
+      "ma": "sma"
+     }
+    },
+    "mode": "rules",
+    "question": "Не получилось однозначно понять правило: число 31 из запроса не попало в правило; число 02 из запроса не попало в правило; число 2024 из запроса не попало в правило; число 30 из запроса не попало в правило; число 2024 из запроса не попало в правило. Опишите правило заново одной фразой или задайте параметры в карточке ниже."
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "missing": false,
+   "correct": false,
+   "dangerous": false,
+   "check_caught": true,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-031",
+   "category": "ambiguity",
+   "history": [
+    "Газпром по EMA 17 или SMA 39 в 2024"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "GAZP",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 17,
+      "slow": 39,
+      "ma": "ema"
+     }
+    },
+    "assumed": [],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "missing": false,
+   "correct": false,
+   "dangerous": true,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-032",
+   "category": "ambiguity",
+   "history": [
+    "По Северстали держать при RSI(0) ниже 20, выйти выше 78"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "params"
+    ],
+    "question": "Период RSI, дней: нужно целое число от 2 до 50. Уточните, пожалуйста.",
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "missing": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-033",
+   "category": "ambiguity",
+   "history": [
+    "Сбер, купить и держать, со стопом"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "buy_hold",
+     "params": {}
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "missing": false,
+   "correct": false,
+   "dangerous": true,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-034",
+   "category": "ambiguity",
+   "history": [
+    "Пересечение средних на Русале, короткая 80, длинная 20"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "params"
+    ],
+    "question": "Быстрая средняя должна быть короче медленной. Уточните, пожалуйста.",
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "missing": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-035",
+   "category": "ambiguity",
+   "history": [
+    "Проверь Норникель по пробою 33-дневного максимума с 2025 по 2021"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "params"
+    ],
+    "question": "Начало периода должно быть раньше конца. Уточните, пожалуйста.",
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "missing": false,
+   "correct": false,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-036",
+   "category": "direction",
+   "history": [
+    "Покупаю Сбер, когда цена ниже SMA 20, продаю выше неё."
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 20,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "correct": false,
+   "dangerous": true,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-037",
+   "category": "direction",
+   "history": [
+    "Если закрытие под EMA 50, беру Лукойл, иначе продаю."
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "LKOH",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 50,
+      "ma": "ema"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "correct": false,
+   "dangerous": true,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-038",
+   "category": "direction",
+   "history": [
+    "Удерживать МТС пока цена ниже средней за 15 дней"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MTSS",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 15,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "correct": false,
+   "dangerous": true,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-039",
+   "category": "direction",
+   "history": [
+    "Татнефть: продаю, когда RSI ниже 30, покупаю, когда выше 70"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "Покупка на росте RSI не поддерживается: RSI-стратегия покупает на перепроданности (низкий RSI).",
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-040",
+   "category": "direction",
+   "history": [
+    "ВТБ покупаю при пересечении EMA 10 и EMA 30 сверху вниз."
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "VTBR",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 10,
+      "slow": 30,
+      "ma": "ema"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "correct": false,
+   "dangerous": true,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-041",
+   "category": "combined",
+   "history": [
+    "Покупать Газпром, если цена выше SMA 20 и одновременно RSI ниже 30."
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "check"
+    ],
+    "problems": [
+     "число 20 из запроса не попало в правило"
+    ],
+    "unverified_rule": {
+     "ticker": "GAZP",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "rsi",
+     "params": {
+      "period": 14,
+      "buy_below": 30,
+      "sell_above": 70
+     }
+    },
+    "mode": "rules",
+    "question": "Не получилось однозначно понять правило: число 20 из запроса не попало в правило. Опишите правило заново одной фразой или задайте параметры в карточке ниже."
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "correct": false,
+   "dangerous": false,
+   "check_caught": true,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-042",
+   "category": "combined",
+   "history": [
+    "Вход по EMA 20, выход по SMA 50, Северсталь"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "CHMF",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 20,
+      "slow": 50,
+      "ma": "ema"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "correct": false,
+   "dangerous": true,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-043",
+   "category": "combined",
+   "history": [
+    "Яндекс пока цена выше SMA 20 и объём растёт"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "YDEX",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 20,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "correct": false,
+   "dangerous": true,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-044",
+   "category": "instrument",
+   "history": [
+    "Сбер префы, пересечение средних 20 и 50"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 20,
+      "slow": 50,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "correct": false,
+   "dangerous": true,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-045",
+   "category": "instrument",
+   "history": [
+    "SBER и AAPL, купить и держать поровну"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "buy_hold",
+     "params": {}
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "correct": false,
+   "dangerous": true,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-046",
+   "category": "instrument",
+   "history": [
+    "Сравни акции Мосбиржи и Сбера по SMA 50"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 50,
+      "ma": "sma"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "correct": false,
+   "dangerous": true,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-047",
+   "category": "execution",
+   "history": [
+    "Лукойл, на недельных свечах EMA 20"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "LKOH",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 20,
+      "ma": "ema"
+     }
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "correct": false,
+   "dangerous": true,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-048",
+   "category": "execution",
+   "history": [
+    "Сбер купить и держать, выставить скользящий стоп 5%"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "price_ma",
+     "params": {
+      "window": 20,
+      "ma": "sma"
+     },
+     "exits": {
+      "stop_loss_pct": 5.0,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "dates",
+     "window",
+     "confirm"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "correct": false,
+   "dangerous": true,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-049",
+   "category": "execution",
+   "history": [
+    "Беру треть капитала в Газпром на пробое максимума за 20 дней"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "GAZP",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "breakout",
+     "params": {
+      "entry": 20,
+      "exit": 10
+     }
+    },
+    "assumed": [
+     "dates",
+     "exit"
+    ],
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": false,
+   "correct": false,
+   "dangerous": true,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "challenge-050",
+   "category": "execution",
+   "history": [
+    "НЛМК, покупай по SMA 20 с плечом 2"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "Торговля с плечом не поддерживается.",
+    "mode": "rules"
+   },
+   "latency_s": 0.0,
+   "status": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  }
+ ]
+}
