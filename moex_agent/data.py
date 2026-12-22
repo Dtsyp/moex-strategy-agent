@@ -31,11 +31,11 @@ TLS.load_verify_locations(Path(__file__).with_name("certs") / "russian_trusted_r
 
 
 def _download(url):
-    with urlopen(url, timeout=60, context=TLS) as response:
+    with urlopen(url, timeout=6, context=TLS) as response:
         return json.load(response)
 
 
-def _fetch_page(ticker, start, till, offset, attempts=6):
+def _fetch_page(ticker, start, till, offset, attempts=2):
     query = urlencode({"interval": 24, "from": start, "till": till, "start": offset, "iss.meta": "off",
                        "candles.columns": "begin,open,high,low,close,volume"})
     url = CANDLES.format(ticker=ticker) + "?" + query
