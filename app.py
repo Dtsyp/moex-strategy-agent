@@ -175,7 +175,8 @@ def request_block():
     if parsed["status"] == "clarify":
         st.info(parsed["question"])
         st.text_input("Ответ", key="answer", on_change=on_answer,
-                      placeholder="Например: Сбербанк" if "ticker" in parsed["missing"] else "Например: RSI")
+                      placeholder="Например: Сбербанк" if "ticker" in parsed["missing"] else
+                      "Например: с 2022 по 2026" if "dates" in parsed["missing"] else "Например: RSI")
     elif parsed["status"] == "unsupported":
         st.warning(parsed["message"])
     elif parsed["status"] == "error":

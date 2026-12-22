@@ -157,6 +157,22 @@ def test_tomorrow_gets_an_explicit_note():
     assert "на истории" in result["notes"][0]
 
 
+def test_future_end_is_cut_with_a_note():
+    result = parse(["Сбер купить и держать с 2026 по 2030 год"], "rules", TODAY)
+    assert result["status"] == "ready" and result["rule"]["end"] == "2026-12-22"
+    assert "2030-12-31 ещё не наступил" in result["notes"][0]
+    assert "notes" not in parse(["Сбер купить и держать с 2022 по 2026"], "rules", TODAY)
+
+
+@pytest.mark.parametrize("text", ["Сбер купить и держать 2027 год", "Лукойл купить и держать с 2030 по 2032"])
+def test_future_period_asks_for_past_dates(text):
+    result = parse([text], "rules", TODAY)
+    assert result["status"] == "clarify" and result["missing"] == ["dates"]
+    assert "не прогнозирует" in result["question"]
+    fixed = parse([text, "с 2022 по 2025"], "rules", TODAY)
+    assert fixed["status"] == "ready" and fixed["rule"]["start"] == "2022-01-01"
+
+
 def test_check_catches_model_that_uses_stop_number_as_window():
     with fake_model(model_answer(ticker="SBER", strategy="price_ma", params={"window": 3})):
         result = parse(["Сбер, держать выше средней, стоп 3%"], "llm", TODAY)

@@ -440,7 +440,16 @@ def finalize(draft, today):
     if missing:
         return {"status": "clarify", "missing": missing,
                 "question": " ".join(QUESTIONS[key] for key in missing)}
-    assumed = []
+    assumed, notes = [], []
+    if draft.get("start") and date.fromisoformat(draft["start"]) > today:
+        return {"status": "clarify", "missing": ["dates"],
+                "question": f"Период с {draft['start'][:4]} года ещё не наступил: данные Мосбиржи есть по "
+                            f"{today.isoformat()}. Приложение проверяет правило на прошлых ценах и не "
+                            "прогнозирует будущую цену. Укажите прошлый период, например «с 2022 по 2026»."}
+    if draft.get("end") and date.fromisoformat(draft["end"]).year > today.year:
+        notes.append(f"Конец периода {draft['end']} ещё не наступил, поэтому расчёт сделан по "
+                     f"{today.isoformat()} - последний день с данными. Прогноз будущей цены приложение не "
+                     "делает: результат показывает, как правило сработало бы в прошлом.")
     end = min(date.fromisoformat(draft["end"]), today) if draft.get("end") else today
     if draft.get("start"):
         start = date.fromisoformat(draft["start"])
@@ -462,7 +471,7 @@ def finalize(draft, today):
                               "end": end.isoformat(), "strategy": kind, "params": params, "exits": exits})
     except ValueError as exc:
         return {"status": "clarify", "missing": ["params"], "question": f"{exc} Уточните, пожалуйста."}
-    return {"status": "ready", "rule": rule, "assumed": assumed}
+    return {"status": "ready", "rule": rule, "assumed": assumed, **({"notes": notes} if notes else {})}
 
 
 def verify_rule(history, rule, assumed, today):
@@ -598,7 +607,7 @@ def parse(history, mode="hybrid", today=None):
                       "question": "Не получилось однозначно понять правило: " + "; ".join(p.rstrip(".") for p in problems)
                                   + ". Опишите правило заново одной фразой или задайте параметры в карточке ниже."}
     if re.search(FUTURE, normalize(" ".join(history))):
-        result["notes"] = ["Приложение не торгует и не выставляет заявки на завтра: оно проверяет, как правило "
-                           "сработало бы на истории. Покупка «на открытии» означает открытие дня после сигнала."]
+        result.setdefault("notes", []).append("Приложение не торгует и не выставляет заявки на завтра: оно проверяет, как правило "
+                           "сработало бы на истории. Покупка «на открытии» означает открытие дня после сигнала.")
     log.info("parse mode=%s status=%s turns=%s", result["mode"], result["status"], len(history))
     return result
