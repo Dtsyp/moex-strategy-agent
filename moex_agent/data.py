@@ -124,8 +124,8 @@ def load_bars(ticker, start, end, warmup=0, refresh=True):
         raise DataError(f"По {ticker} нет торгов в периоде {start} - {end}. "
                         f"Данные есть с {rows[0]['date']} по {rows[-1]['date']}.")
     if first < warmup:
-        raise DataError(f"Для {ticker} не хватает истории до {start}: индикатору нужно {warmup} сессий, "
-                        f"есть {first}. Самое раннее начало для этого правила - {rows[warmup]['date']}.")
+        raise DataError(f"Для {ticker} не хватает истории до {start}: для индикатора нужно торговых дней до начала "
+                        f"периода: {warmup}, есть: {first}. Самое раннее начало для этого правила - {rows[warmup]['date']}.")
     last = max(i for i, row in enumerate(rows) if row["date"] <= end)
     bars = rows[first - warmup:last + 1]
     return bars, {"ticker": ticker, "first_session": rows[first]["date"], "last_session": rows[last]["date"],
@@ -139,7 +139,7 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     for ticker in args.tickers or STOCKS:
         rows = update_cache(ticker)
-        print(f"{ticker}: {len(rows)} сессий, {rows[0]['date']} - {rows[-1]['date']}")
+        print(f"{ticker}: торговых дней {len(rows)}, {rows[0]['date']} - {rows[-1]['date']}")
 
 
 if __name__ == "__main__":

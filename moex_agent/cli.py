@@ -55,7 +55,7 @@ def main(argv=None):
     if out["text"] is None:
         print("Вывод не прошёл автопроверку текста: " + "; ".join(out["problems"]))
         return 2
-    print(f"Автопроверка пройдена: {len(verification['checks'])} независимых сверок.")
+    print(f"Автопроверка пройдена: независимых сверок {len(verification['checks'])}.")
     print()
     print(out["text"])
     for move in facts["moves"]:

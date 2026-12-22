@@ -2,7 +2,7 @@
 
 from statistics import stdev
 
-from .strategies import number
+from .strategies import count, number
 
 MOVE_MIN_PCT = 3.0
 MOVE_SIGMAS = 2.5
@@ -70,13 +70,15 @@ def build(rule, strategy, buy_hold, bars):
     exits = rule.get("exits") or {}
     if exits:
         reasons = [t.get("reason") for t in strategy["trades"]]
-        extra["exit_counts"] = {"stop": reasons.count("стоп"), "take_profit": reasons.count("тейк-профит")}
+        extra["exit_counts"] = {"stop": reasons.count("стоп"), "take_profit": reasons.count("тейк-профит"),
+                                "signal": reasons.count("сигнал правила"), "open": reasons.count("открыта")}
         if "stop_price" in exits:
             above = sum(t["entry_price"] <= exits["stop_price"] for t in strategy["trades"])
             if above:
+                total = len(strategy["trades"])
                 extra["rule_warnings"] = [
                     f"Стоп по цене {number(exits['stop_price'])} руб. не ниже цены покупки в {above} из "
-                    f"{len(strategy['trades'])} сделок: такие сделки закрываются по стопу почти сразу. "
+                    f"{count(total, 'сделки', 'сделок', 'сделок')}: такие сделки закрываются по стопу почти сразу. "
                     "Проверьте уровень стопа."]
     return {
         **extra,

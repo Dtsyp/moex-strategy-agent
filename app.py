@@ -10,7 +10,7 @@ from moex_agent import explain, llm, logs, workflow
 from moex_agent.data import HISTORY_START, DataError
 from moex_agent.engine import Costs
 from moex_agent.parser import parse
-from moex_agent.strategies import EXITS, STRATEGIES, defaults, describe, validate_rule
+from moex_agent.strategies import EXITS, STRATEGIES, count, defaults, describe, plural, sessions, validate_rule
 from moex_agent.universe import STOCKS, name
 
 st.set_page_config(page_title="Проверка торговых правил на акциях Мосбиржи", layout="wide")
@@ -141,7 +141,7 @@ def intro():
             "Правило вроде «держать, пока цена выше средней» звучит разумно, но без проверки неясно, "
             "помогало ли оно на самом деле. Отчёт отвечает на четыре вопроса:\n"
             "1. **Обогнало ли правило простое удержание акции?** Если нет, проще было купить и держать.\n"
-            "2. **Какой ценой?** Просадка, время вне рынка, число ложных входов.\n"
+            "2. **Какой ценой?** Просадка, время без акции, число ложных покупок.\n"
             "3. **Где правило было слабым?** Периоды, когда оно теряло или отставало, видно по датам.\n"
             "4. **Что происходило в дни самых сильных движений?** Были ли вы в акции и какие новости "
             "выходили рядом. Новости - контекст для своего анализа, а не объяснение причин.\n\n"
@@ -152,7 +152,7 @@ def intro():
 def strategy_cards():
     st.subheader("1. Опишите правило")
     st.caption("Пять видов правил, к любому можно добавить тейк-профит и стоп (в процентах или рублях). "
-               "Позиция всегда одна из двух: в акции или в деньгах.")
+               "Покупка всегда на весь капитал, без шортов и плеча.")
     items = list(STRATEGIES.items())
     cells = [column for _ in range(0, len(items), 3) for column in st.columns(3)]
     for column, (kind, spec) in zip(cells, items):
@@ -210,7 +210,7 @@ def confirmation_card():
                 format_func={"sma": "простая (SMA)", "ema": "экспоненциальная (EMA)"}.get,
                 help="Простая средняя (SMA) одинаково учитывает все дни окна. Экспоненциальная (EMA) "
                      "придаёт больший вес последним дням и быстрее реагирует на разворот.")
-        st.markdown("**Выход раньше сигнала** (необязательно, 0 - не использовать)")
+        st.markdown("**Тейк-профит и стоп** (необязательно, 0 - не использовать)")
         columns = st.columns(4)
         for column, key in zip(columns[:3], ("take_profit_pct", "stop_loss_pct", "stop_price")):
             column.number_input(EXITS[key][0], 0.0, EXITS[key][2], key=f"e_{key}", step=0.5, format="%g")
@@ -247,7 +247,7 @@ def metrics_block(facts):
                   help="Самое большое падение капитала от пика до дна. У удержания: "
                        f"{fmt(-b['max_drawdown_pct'])}.")
     row[3].metric("Время в акции", fmt(s["exposure_pct"], 0),
-                  help="Доля торговых дней, когда стратегия держала акцию. Остальное время - в деньгах.")
+                  help="Доля торговых дней, когда стратегия держала акцию. Остальное время акция продана, деньги не работают.")
     row = st.columns(4)
     row[0].metric("Сделок", s["trades"], help="Покупка и продажа считаются одной сделкой.")
     row[1].metric("Прибыльных сделок", fmt(s["win_rate_pct"], 0), help="Доля закрытых сделок с плюсом.")
@@ -353,14 +353,16 @@ def weak_spots(facts):
                 st.caption("Столько потерял бы тот, кто начал в худший момент. Проверьте, готовы ли вы это пережить.")
             elif spot["kind"] == "lag":
                 st.markdown(f"**Отставание от удержания: {fmt(spot['growth_pp'], suffix=' п.п.')}**")
-                st.write(f"С {spot['start']} по {spot['end']} ({spot['sessions']} торговых дней) акция дала "
+                st.write(f"С {spot['start']} по {spot['end']} ({sessions(spot['sessions'])}) акция дала "
                          f"{fmt(spot['buy_hold_pct'], sign=True)}, стратегия {fmt(spot['strategy_pct'], sign=True)}.")
-                st.caption("Обычно это рост, который правило пропустило, находясь в деньгах или войдя поздно.")
+                st.caption("Обычно это рост, который правило пропустило: акция была продана или куплена поздно.")
             else:
-                st.markdown(f"**Пила: {spot['count']} быстрых убыточных сделок**")
-                st.write(f"Из {spot['closed']} закрытых сделок {spot['count']} закончились убытком быстрее чем за "
-                         f"{spot['sessions']} торговых дней, в сумме {fmt(spot['loss_pct'], sign=True)}.")
-                st.caption("Правило часто входит и сразу выходит на боковом рынке. Помогает окно подлиннее.")
+                st.markdown(f"**Пила: {count(spot['count'], 'быстрая убыточная сделка', 'быстрые убыточные сделки', 'быстрых убыточных сделок')}**")
+                ended = plural(spot["count"], "закончилась", "закончились", "закончились")
+                st.write(f"Из {count(spot['closed'], 'закрытой сделки', 'закрытых сделок', 'закрытых сделок')} "
+                         f"{spot['count']} {ended} убытком быстрее чем за {sessions(spot['sessions'])}, "
+                         f"в сумме {fmt(spot['loss_pct'], sign=True)}.")
+                st.caption("Так бывает на боковом рынке: цена ходит вокруг уровня сигнала, и правило покупает и вскоре продаёт.")
 
 
 def moves_block(facts):
@@ -372,7 +374,7 @@ def moves_block(facts):
                "Рядом - заголовки за день до и после. Это контекст для вашего анализа: совпадение по времени "
                "не означает, что новость стала причиной движения.")
     for move in facts["moves"]:
-        position = "стратегия была в акции" if move["in_market"] else "стратегия была в деньгах"
+        position = "акция была куплена" if move["in_market"] else "акции не было в позиции"
         effect = f", капитал стратегии {fmt(move['strategy_pct'], sign=True)}" if move["in_market"] and move["strategy_pct"] is not None else ""
         icon = "🔺" if move["move_pct"] > 0 else "🔻"
         with st.expander(f"{icon} {move['date']}: {fmt(move['move_pct'], sign=True)} - {position}{effect}"):
@@ -417,7 +419,7 @@ def assumptions(run):
             "поэтому правило не подглядывает в будущее.\n"
             f"- Комиссия {fmt(costs.fee * 100, 2)} и проскальзывание {fmt(costs.slippage * 100, 2)} на каждую сделку. "
             "Налоги не учитываются.\n"
-            "- Позиция - вся сумма в акции или вся в деньгах. Деньги вне акции не приносят процентов.\n"
+            "- Покупка всегда на весь капитал, продажа - всей позиции. Пока акция продана, деньги лежат без процентов.\n"
             "- Дивиденды не учитываются ни у стратегии, ни у удержания. Для бумаг с высокими дивидендами "
             "удержание на деле выгоднее, чем в отчёте.\n"
             "- Индикаторы считаются с запасом истории до начала периода, чтобы сигнал был с первого дня.")
@@ -468,7 +470,7 @@ def results(fee, slippage, cash, rule):
     if not verification_block(run["verification"], rule, fee, slippage, cash):
         return
     st.markdown(f"**{describe(run['rule'])}** Период {facts['first_session']} - {facts['last_session']}, "
-                f"{facts['sessions']} торговых дней.")
+                f"{sessions(facts['sessions'])}.")
     for warning in facts.get("rule_warnings", []):
         st.warning(warning)
     metrics_block(facts)

@@ -68,6 +68,12 @@ def test_check_catches_hallucinations(runs):
         assert expected in problems
 
 
+def test_gap_inside_another_number_is_not_a_swap():
+    text = f"Стратегия отставала: акция дала +223,5%. {explain.DISCLAIMER}"
+    assert explain.check(text, {"numbers": [223.5]}, 3.5) == []
+    assert explain.check(f"Стратегия отставала на 3,5 п.п. {explain.DISCLAIMER}", {"n": [3.5]}, 3.5) != []
+
+
 def test_bad_model_text_falls_back_to_template(runs, monkeypatch):
     monkeypatch.setenv("MOEX_LLM_BASE_URL", "http://127.0.0.1:9")
     facts = runs[0]["facts"]

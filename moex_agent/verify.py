@@ -268,9 +268,13 @@ def verify(rule, bars, first, decisions, strategy, buy_hold, facts, costs):
     if not _close(facts["difference_pp"], strategy["metrics"]["return_pct"] - buy_hold["metrics"]["return_pct"]):
         fact_problems.append("разница с удержанием посчитана неверно")
     if "exit_counts" in facts:
-        counted = list(expected_reasons.values())
-        if facts["exit_counts"] != {"stop": counted.count("стоп"), "take_profit": counted.count("тейк-профит")}:
+        counted, got = list(expected_reasons.values()), facts["exit_counts"]
+        if (got["stop"], got["take_profit"]) != (counted.count("стоп"), counted.count("тейк-профит")):
             fact_problems.append("число выходов по стопу и тейк-профиту в отчёте не совпало с пересчётом")
+        if sum(got.values()) != len(strategy["trades"]) or got["open"] > 1:
+            fact_problems.append("причины выхода в отчёте не сходятся с числом сделок")
+        if rule["strategy"] == "buy_hold" and got["signal"]:
+            fact_problems.append("у правила «купить и держать» нет выходов по сигналу")
     record("факты отчёта", fact_problems)
 
     status = "passed" if all(c["ok"] for c in checks) else "failed"

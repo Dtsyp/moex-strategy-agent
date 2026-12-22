@@ -42,7 +42,9 @@ def test_buy_and_hold_with_stop_and_take_profit(app):
     assert any("Автопроверка расчёта пройдена" in block.label for block in app.expander)
     table = app.dataframe[0].value
     assert "Причина выхода" in table.columns
-    assert any("По стопу закрыто сделок" in block.value for block in app.markdown)
+    text = "\n".join(block.value for block in app.markdown)
+    assert "Как закрылись сделки: по стопу - " in text and "по сигналу правила" not in text
+    assert "в деньгах" not in text and "Иначе" not in text
 
 
 def test_tomorrow_shows_history_note(app):

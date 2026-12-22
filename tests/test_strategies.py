@@ -1,8 +1,8 @@
 import pytest
 
 from moex_agent.data import read_cache
-from moex_agent.strategies import (describe, ema, indicators, rsi, signal_details, signals, sma,
-                                   validate_rule, warmup)
+from moex_agent.strategies import (STRATEGIES, days, describe, ema, indicators, rsi, signal_details, signals,
+                                   sma, validate_rule, warmup)
 
 
 def rule(kind, **params):
@@ -81,8 +81,16 @@ def test_warmup_is_enough_for_every_strategy():
 
 def test_description_is_human_readable():
     assert describe(rule("price_ma", window=50)) == (
-        "Держать Сбербанк (SBER), пока цена закрытия выше 50-дневной простой средней. Иначе - деньги.")
+        "Покупать Сбербанк (SBER), когда цена закрытия поднимается выше 50-дневной простой средней, "
+        "и продавать, когда опускается ниже.")
     assert "экспоненциальная" in describe(rule("ma_cross", ma="ema"))
+    assert "максимума за 21 день" in describe(rule("breakout", entry=21))
+    assert "Иначе" not in " ".join(describe(rule(kind)) for kind in STRATEGIES)
+
+
+def test_plural_forms():
+    assert [days(n) for n in (1, 2, 5, 11, 21, 22, 112, 744)] == [
+        "1 день", "2 дня", "5 дней", "11 дней", "21 день", "22 дня", "112 дней", "744 дня"]
 
 
 def with_exits(kind="buy_hold", **exits):
@@ -109,8 +117,10 @@ def test_stop_needs_consecutive_closes_and_ignores_intraday_spikes():
 def test_exit_validation_and_description():
     rule_ = with_exits(take_profit_pct=2, stop_price=200, confirm=2)
     assert rule_["exits"] == {"take_profit_pct": 2.0, "stop_price": 200.0, "confirm": 2}
-    assert describe(rule_).endswith("Тейк-профит +2% от цены входа. Стоп по цене 200 руб. "
-                                    "Стоп срабатывает по 2 закрытиям подряд.")
+    assert describe(rule_).endswith(
+        "держать. Тейк-профит: продать, если цена закрытия вырастет на 2% от цены покупки. "
+        "Стоп: продать, если цена закрытия опустится до 200 руб. или ниже и продержится там 2 закрытия подряд.")
+    assert describe(with_exits()).endswith("держать до конца периода.")
     assert with_exits(take_profit_pct=5, confirm=3)["exits"] == {"take_profit_pct": 5.0}
     with pytest.raises(ValueError, match="Стоп, %"):
         with_exits(stop_loss_pct=0)

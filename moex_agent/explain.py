@@ -7,7 +7,7 @@ from pathlib import Path
 
 from . import llm
 from .parser import MONTHS, month_index
-from .strategies import describe
+from .strategies import STOP_KEYS, count, describe, plural, sessions
 
 log = logging.getLogger(__name__)
 
@@ -46,7 +46,7 @@ def facts_for_model(facts):
                      "win_rate_pct": one(s["win_rate_pct"])},
         "buy_hold": {"return_pct": one(b["return_pct"]), "max_drawdown_pct": one(b["max_drawdown_pct"])},
         "comparison": comparison(facts["difference_pp"]),
-        **({"exits_by_stop_and_take_profit": facts["exit_counts"]} if "exit_counts" in facts else {}),
+        **({"trades_by_exit_reason": facts["exit_counts"]} if "exit_counts" in facts else {}),
         "weak_spots": [{key: one(value) if isinstance(value, float) else value for key, value in spot.items()}
                        for spot in facts["weak_spots"]],
         "large_moves": [{"date": move["date"], "move_pct": one(move["move_pct"]), "in_market": move["in_market"],
@@ -78,9 +78,9 @@ def check(text, model_input, difference):
                    for d in allowed_dates):
             problems.append(f"дата не из фактов: {match.group()}")
     text = SPELLED_DATE.sub(" ", text)
-    gap = num(abs(difference))
+    gap = re.compile(r"(?<![\d,])" + re.escape(num(abs(difference))) + r"(?![\d])")
     for sentence in re.split(r"(?<=[.!?])\s+", text):
-        if gap in sentence.replace(".", ","):
+        if gap.search(re.sub(r"(?<=\d)\.(?=\d)", ",", sentence)):
             if difference < 0 and BETTER.search(sentence) or difference > 0 and WORSE.search(sentence):
                 problems.append("перепутано, кто лучше: стратегия или удержание")
     for token, value in zip(NUMBER.findall(ISO_DATE.sub(" ", text)), numbers(text)):
@@ -93,13 +93,27 @@ def check(text, model_input, difference):
     return problems
 
 
+def exit_line(rule, counts):
+    exits = rule.get("exits") or {}
+    parts = []
+    if any(key in exits for key in STOP_KEYS):
+        parts.append(f"по стопу - {counts['stop']}")
+    if "take_profit_pct" in exits:
+        parts.append(f"по тейк-профиту - {counts['take_profit']}")
+    if rule["strategy"] != "buy_hold":
+        parts.append(f"по сигналу правила - {counts['signal']}")
+    if counts["open"]:
+        parts.append("ещё открыта на конец периода - 1")
+    return "Как закрылись сделки: " + ", ".join(parts) + "."
+
+
 def template(facts):
     s, b = facts["strategy"], facts["buy_hold"]
     diff = facts["difference_pp"]
     relation = (f"лучше удержания на {num(diff)} п.п." if diff > 0 else
                 f"хуже удержания на {num(-diff)} п.п." if diff < 0 else "сработала так же, как удержание.")
     lines = [
-        f"С {facts['first_session']} по {facts['last_session']} ({facts['sessions']} торговых дней) стратегия "
+        f"С {facts['first_session']} по {facts['last_session']} ({sessions(facts['sessions'])}) стратегия "
         f"дала {pct(s['return_pct'], True)}, простое удержание акции - {pct(b['return_pct'], True)}. "
         f"Стратегия {relation}",
         f"Худшая просадка стратегии {pct(s['max_drawdown_pct'])}, у удержания {pct(b['max_drawdown_pct'])}. "
@@ -107,9 +121,7 @@ def template(facts):
         + (f", прибыльных {pct(s['win_rate_pct'])}." if s["win_rate_pct"] is not None else "."),
     ]
     if "exit_counts" in facts:
-        counts = facts["exit_counts"]
-        lines.append(f"По стопу закрыто сделок: {counts['stop']}, по тейк-профиту: {counts['take_profit']}. "
-                     "Остальные закрыты по сигналу правила или ещё открыты.")
+        lines.append(exit_line(facts["rule"], facts["exit_counts"]))
     for spot in facts["weak_spots"]:
         if spot["kind"] == "drawdown":
             recovery = f"восстановился к {spot['recovery']}" if spot["recovery"] else "до конца периода не восстановился"
@@ -119,11 +131,14 @@ def template(facts):
             lines.append(f"Сильнее всего стратегия отставала с {spot['start']} по {spot['end']}: акция дала "
                          f"{pct(spot['buy_hold_pct'], True)}, стратегия {pct(spot['strategy_pct'], True)}.")
         else:
-            lines.append(f"Пила: {spot['count']} из {spot['closed']} сделок закрылись с убытком быстрее чем за "
-                         f"{spot['sessions']} торговых дней. Правило часто входит и сразу выходит.")
+            closed = count(spot["closed"], "сделки", "сделок", "сделок")
+            verb = plural(spot["count"], "закрылась", "закрылись", "закрылись")
+            lines.append(f"Пила: {spot['count']} из {closed} {verb} с убытком быстрее чем за "
+                         f"{sessions(spot['sessions'])}. Правило часто покупает и вскоре продаёт.")
     if facts["moves"]:
-        parts = [f"{move['date']} ({pct(move['move_pct'], True)}, стратегия "
-                 f"{'была в акции' if move['in_market'] else 'была вне рынка'})" for move in facts["moves"][:3]]
+        parts = [f"{move['date']} ({pct(move['move_pct'], True)}, "
+                 f"{'акция была куплена' if move['in_market'] else 'акции не было в позиции'})"
+                 for move in facts["moves"][:3]]
         lines.append("Самые сильные дневные движения: " + "; ".join(parts) + ". Заголовки новостей рядом с "
                      "этими датами показаны как контекст: совпадение по времени не доказывает связь.")
     lines.append(DISCLAIMER)
