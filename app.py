@@ -51,6 +51,8 @@ def handle_parse(history):
     st.session_state.history = history
     st.session_state.parsed = result
     if result["status"] == "ready":
+        if "include_dividends" in result:
+            st.session_state.include_dividends = result["include_dividends"]
         set_form(result["rule"], result["assumed"])
 
 
@@ -91,7 +93,8 @@ def form_rule():
 
 def run_backtest(rule, fee, slippage, cash):
     with logs.trace(st.session_state.run_id):
-        return workflow.run(rule, Costs(cash=cash, fee=fee, slippage=slippage))
+        return workflow.run(rule, Costs(cash=cash, fee=fee, slippage=slippage),
+                            include_dividends=st.session_state.include_dividends)
 
 
 def init_state():
@@ -122,6 +125,8 @@ def sidebar():
             st.session_state.parse_mode = "rules"
             st.caption("Модель не подключена: фраза разбирается правилами, вывод строится по шаблону. "
                        "Как подключить - в README.")
+        st.toggle("Учитывать дивиденды", value=True, key="include_dividends",
+                  help="На обеих кривых с первой сессии без права на дивиденд. Без налогов и реинвестирования.")
         st.subheader("Издержки")
         fee = st.number_input("Комиссия брокера, %", 0.0, 1.0, 0.05, 0.01, format="%.2f") / 100
         slippage = st.number_input("Проскальзывание, %", 0.0, 1.0, 0.1, 0.05, format="%.2f",
@@ -226,7 +231,7 @@ def metrics_block(facts):
                   delta=fmt(facts["difference_pp"], sign=True, suffix=" п.п. к удержанию"),
                   help="Изменение капитала за период с учётом комиссий и проскальзывания.")
     row[1].metric("Удержание акции", fmt(b["return_pct"], sign=True),
-                  help="Купить в первый день и держать до конца. Дивиденды не учитываются.")
+                  help="Купить в первый день и держать до конца. Режим дивидендов общий для обеих стратегий.")
     row[2].metric("Худшая просадка", fmt(-s["max_drawdown_pct"]),
                   delta=fmt(b["max_drawdown_pct"] - s["max_drawdown_pct"], sign=True, suffix=" п.п. к удержанию"),
                   help="Самое большое падение капитала от пика до дна. У удержания: "
@@ -409,8 +414,8 @@ def assumptions(run):
             "поэтому правило не подглядывает в будущее.\n"
             f"- Комиссия {fmt(costs.fee * 100, 2)} и проскальзывание {fmt(costs.slippage * 100, 2)} на каждую сделку. "
             "Налоги не учитываются.\n"
-            "- Покупка всегда на весь капитал, продажа - всей позиции. Пока акция продана, деньги лежат без процентов.\n"
-            "- Дивиденды не включены в результат обеих стратегий. Сравнение отражает только изменение цен и издержки.\n"
+            "- Покупка на весь торговый остаток, продажа - всей позиции. Пока акция продана, деньги лежат без процентов.\n"
+            "- При включённом учёте дивидендов право признаётся в первую сессию без дивиденда. Начисления не участвуют в покупках.\n"
             "- Индикаторы считаются с запасом истории до начала периода, чтобы сигнал был с первого дня.")
 
 
@@ -453,7 +458,8 @@ def results(fee, slippage, cash, rule):
         st.caption("Здесь появится отчёт после запуска.")
         return
     facts = run["facts"]
-    if not rule or run["rule"] != validate_rule(rule) or run["costs"] != Costs(cash, fee, slippage):
+    if (not rule or run["rule"] != validate_rule(rule) or run["costs"] != Costs(cash, fee, slippage)
+            or run["dividends"] != st.session_state.include_dividends):
         st.info("Параметры в карточке изменились. Нажмите «Запустить проверку», чтобы пересчитать.")
         return
     if not verification_block(run["verification"], rule, fee, slippage, cash):
@@ -463,7 +469,7 @@ def results(fee, slippage, cash, rule):
     for warning in facts.get("rule_warnings", []):
         st.warning(warning)
     st.caption(f"Комиссия {fmt(fee * 100, 2)}, проскальзывание {fmt(slippage * 100, 2)} на каждую операцию. "
-               "Дивиденды и налоги не учтены.")
+               + ("С дивидендами без налогов и реинвестирования." if run["dividends"] else "Без дивидендов и налогов."))
     metrics_block(facts)
     price, capital, deals = st.tabs(["Цена и сигналы", "Капитал: стратегия и удержание", "Сделки"])
     with price:
@@ -472,6 +478,18 @@ def results(fee, slippage, cash, rule):
         equity_chart(run, facts)
     with deals:
         trades_table(run)
+    if run["dividends"]:
+        with st.expander("Начисленные дивиденды"):
+            st.write(f"Стратегия — {facts['strategy']['dividend_income']:,.2f} ₽, "
+                     f"удержание — {facts['buy_hold']['dividend_income']:,.2f} ₽.")
+            rows = [{"Последняя покупка с правом": a["last_buy"], "Экс-дата": a["ex_date"],
+                     "Реестр": a["record_date"], "На акцию, ₽": a["rub_per_share"],
+                     "Стратегия, ₽": a["amount"], "Удержание, ₽": b["amount"]}
+                    for a, b in zip(run["strategy"]["accruals"], run["buy_hold"]["accruals"])]
+            if rows:
+                st.dataframe(rows, hide_index=True)
+            else:
+                st.caption("За этот период дивидендных событий нет.")
     weak_spots(facts)
     moves_block(facts)
     explanation_block(facts)

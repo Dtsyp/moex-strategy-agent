@@ -47,4 +47,5 @@ def summarize(result):
         "best_trade_pct": max((t["return_pct"] for t in result["trades"]), default=None),
         "worst_trade_pct": min((t["return_pct"] for t in result["trades"]), default=None),
         "final_equity": values[-1],
+        "dividend_income": result.get("dividend_income", 0.0),
     }

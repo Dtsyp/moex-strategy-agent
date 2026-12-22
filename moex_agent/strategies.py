@@ -232,13 +232,16 @@ def warmup(rule):
 
 
 def sma(values, n):
-    out, total = [None] * len(values), 0.0
-    for i, value in enumerate(values):
+    # В CSV максимум шесть знаков после запятой. Суммирование в целых единицах
+    # исключает ложное пересечение при равенстве средней и цены закрытия.
+    units = [round(price * 1_000_000) for price in values]
+    out, total = [None] * len(values), 0
+    for i, value in enumerate(units):
         total += value
         if i >= n:
-            total -= values[i - n]
+            total -= units[i - n]
         if i >= n - 1:
-            out[i] = total / n
+            out[i] = total / (n * 1_000_000)
     return out
 
 

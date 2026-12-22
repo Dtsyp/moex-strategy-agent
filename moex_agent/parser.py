@@ -657,6 +657,12 @@ def verify_rule(history, rule, assumed, today):
     return problems
 
 
+# Режим учёта дохода отделён от правил входа и выхода. Его не выбирает модель.
+DIVIDEND_OPTION = re.compile(
+    r"\b(?:(?P<off>без(?:\s+уч[её]та)?|не\s+учитыва(?:ть|й)|исключи(?:ть)?)|"
+    r"с(?:\s+уч[её]том)?|учти(?:те)?|учитыва(?:ть|й)|включи(?:ть)?)\s+дивиденд(?:ы|ов|ами)\b", re.I)
+
+
 @logs.stage("parse")
 def parse(history, mode="hybrid", today=None):
     """history - реплики пользователя по порядку: исходный запрос и ответы на уточнения."""
@@ -667,6 +673,17 @@ def parse(history, mode="hybrid", today=None):
     if not history:
         return {"status": "clarify", "missing": ["ticker", "strategy"],
                 "question": "Опишите стратегию: какую акцию, когда покупать и когда продавать.", "mode": mode}
+    text = " ".join(history)
+    options = {m["off"] is None for m in DIVIDEND_OPTION.finditer(text)}
+    if len(options) > 1:
+        return {"status": "clarify", "missing": ["check"], "mode": mode,
+                "question": "В описании два режима дивидендов. Повторите правило с одним режимом."}
+    history = [DIVIDEND_OPTION.sub(" ", turn) for turn in history]
+    remaining = re.sub(r"\bбез\s+(?:реинвестирования|налогов)(?:\s+и\s+(?:реинвестирования|налогов))?\b",
+                       "", " ".join(history), flags=re.I)
+    if re.search(r"реинвест|налог", remaining, re.I):
+        return {"status": "unsupported", "mode": mode,
+                "message": "Расчёт доступен только без налогов и реинвестирования."}
     rules = merge(extract_rules(turn, today) for turn in history)
     result_meta = {"mode": mode}
 
@@ -724,4 +741,6 @@ def parse(history, mode="hybrid", today=None):
     if re.search(FUTURE, normalize(" ".join(history))):
         result.setdefault("notes", []).append("Приложение не торгует и не выставляет заявки на завтра: оно проверяет, как правило "
                            "сработало бы на истории. Покупка «на открытии» означает открытие дня после сигнала.")
+    if options and result["status"] == "ready":
+        result["include_dividends"] = options.pop()
     return result
