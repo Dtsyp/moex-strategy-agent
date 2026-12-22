@@ -12,7 +12,7 @@ from datetime import date
 from pathlib import Path
 
 from . import llm
-from .strategies import STRATEGIES, defaults, describe, validate_rule
+from .strategies import STOP_KEYS, STRATEGIES, defaults, describe, validate_rule
 from .universe import STOCKS, find_tickers
 
 log = logging.getLogger(__name__)
@@ -46,15 +46,28 @@ GOLDEN_CROSS = r"золот\w*\s+крест|смерт\w*\s+крест"
 EMA = r"\bema|экспоненц"
 # Без хотя бы одного из этих слов стратегия из ответа модели считается выдуманной.
 MA_HINT = r"средн|\bsma|\bema|\bma\b|скользящ|мувинг|крест|пересе|днев[нк]"
+BUY_HOLD = (r"(?:куп|покуп)\w*[^.]{0,60}?держ|buy\s*(?:and|&|n)\s*hold|(?:куп|покуп)\w*[^.]{0,30}?на\s+открыти"
+            r"|просто\s+держ")
 STRATEGY_HINTS = {
     "price_ma": MA_HINT, "ma_cross": MA_HINT,
     "rsi": r"\brsi\b|\bрси\b|относительн\w+\s+сил|перепродан|перекуплен",
     "breakout": r"пробо|пробит|breakout|дончиан|канал|максимум|минимум|\bхай\b|(?<!\w)вход",
+    "buy_hold": BUY_HOLD + r"|тейк|стоп|take|stop",
 }
+AMOUNT = r"(\d+(?:[.,]\d+)?)"
+TAKE_PROFIT = (r"(?:тейк\w*(?:-?профит\w*)?|take[\s-]?profit|фиксир\w*\s+прибыл\w*|прибыл\w*|рост\w*|вырост\w*"
+               r"|подним\w*|подорож\w*|изменени\w*\s+цены)\s*(?:на\s+|в\s+|при\s+)?\+?\s*" + AMOUNT + r"\s*%"
+               r"|\+\s*" + AMOUNT + r"\s*%")
+STOP_PCT = (r"(?:стоп\w*(?:-?лосс\w*)?|stop[\s-]?loss|убыт\w*|паден\w*|упад\w*|сниж\w*|подешев\w*)"
+            r"\s*(?:на\s+|в\s+|при\s+|по\s+)?-?\s*" + AMOUNT + r"\s*%|(?<![\w\d])-\s*" + AMOUNT + r"\s*%")
+STOP_PRICE = r"(?:стоп\w*|stop)\s*(?:по\s+цене\s+|на\s+|в\s+|по\s+|при\s+)?" + AMOUNT + r"\s*(?:руб\w*\.?|₽|р\.)"
+CONFIRM = r"(?:по\s+)?(\d{1,2})\s*(?:закрыти\w*|дн\w*|сесси\w*)\s+подряд"
+FUTURE = r"завтра|послезавтра|сегодня|на\s+следующ\w+\s+недел"
 FIELD_NAMES = {"ticker": "акция", "strategy": "стратегия", "start": "начало периода", "end": "конец периода",
                "window": "окно средней", "fast": "быстрая средняя", "slow": "медленная средняя", "ma": "тип средней",
                "period": "период RSI", "buy_below": "уровень покупки RSI", "sell_above": "уровень продажи RSI",
-               "entry": "окно входа", "exit": "окно выхода"}
+               "entry": "окно входа", "exit": "окно выхода", "take_profit_pct": "тейк-профит, %",
+               "stop_loss_pct": "стоп, %", "stop_price": "стоп по цене", "confirm": "закрытий подряд для стопа"}
 LATIN_TERMS = {"sma", "ema", "rsi", "breakout", "moex", "tqbr", "donchian"}
 BUY = r"куп|покуп|вход|бер[уе]|перепродан"
 SELL = r"прода|выход|выйти|выхож|закры|перекуплен"
@@ -174,6 +187,30 @@ def _threshold_action(text, previous_end, start, end):
     return min(candidates)[2] if candidates else None
 
 
+def _amount(match):
+    value = float(next(g for g in match.groups() if g).replace(",", "."))
+    return int(value) if value.is_integer() else value
+
+
+def extract_exits(text):
+    """Тейк-профит и стоп из текста. Возвращает (exits, текст без этих фраз), чтобы их числа
+    не приняли за окно средней или уровень RSI."""
+    text = re.sub(r"\s*процент\w*", "%", text)
+    exits = {}
+
+    def take(key, pattern, value=_amount):
+        nonlocal text
+        if m := re.search(pattern, text):
+            exits[key] = value(m)
+            text = text[:m.start()] + " " * (m.end() - m.start()) + text[m.end():]
+
+    take("stop_price", STOP_PRICE)
+    take("take_profit_pct", TAKE_PROFIT)
+    take("stop_loss_pct", STOP_PCT)
+    take("confirm", CONFIRM, lambda m: int(m.group(1)))
+    return exits, text
+
+
 def extract_strategy(text):
     """Вид стратегии и явно названные параметры."""
     numbers = r"(\d{1,3})"
@@ -216,7 +253,7 @@ def extract_strategy(text):
         return "breakout", params
     golden = re.search(GOLDEN_CROSS, text)
     if not golden and not re.search(r"средн|\bsma|\bema|\bma\b|скользящ|мувинг|пересе|\d\s*-?\s*днев[нк]", text):
-        return None, {}
+        return ("buy_hold", {}) if re.search(BUY_HOLD, text) else (None, {})
     params = {"ma": "ema"} if re.search(EMA, text) else {}
     windows = []
     pair = numbers + r"(?:\s*(?:и|/)\s*(\d{1,3}))?"
@@ -271,6 +308,7 @@ def extract_rules(raw, today):
         if latin:
             return {"unsupported": f"Акция {', '.join(sorted(latin))} не поддерживается. "
                                    f"Доступны: {', '.join(STOCKS)}."}
+    exits, text = extract_exits(text)
     start, end, rest = extract_period(text, today)
     if start:
         draft["start"] = start.isoformat()
@@ -279,9 +317,14 @@ def extract_rules(raw, today):
     kind, params = extract_strategy(rest)
     if kind == "unsupported":
         return {"unsupported": params["message"]}
+    if not kind and exits:
+        kind, params = "buy_hold", {}
+        draft["inferred"] = True
     if kind:
         draft["strategy"] = kind
         draft["params"] = params
+    if exits:
+        draft["exits"] = exits
     return draft
 
 
@@ -291,12 +334,20 @@ def merge(drafts):
     for draft in drafts:
         if draft.get("unsupported"):
             return {"unsupported": draft["unsupported"]}
+        # «Купить и держать», выведенное только из стопа в уточнении, не отменяет уже названную стратегию.
+        if draft.get("inferred") and result.get("strategy"):
+            draft = {k: v for k, v in draft.items() if k not in ("strategy", "params", "inferred")}
         if "strategy" in draft and draft["strategy"] != result.get("strategy"):
             result["params"] = {}
         params = {**result.get("params", {}), **draft.get("params", {})}
-        result.update({k: v for k, v in draft.items() if k != "params"})
+        exits = {**result.get("exits", {}), **draft.get("exits", {})}
+        if "strategy" in draft:
+            result.pop("inferred", None)
+        result.update({k: v for k, v in draft.items() if k not in ("params", "exits")})
         if params or "strategy" in result:
             result["params"] = params
+        if exits:
+            result["exits"] = exits
     return result
 
 
@@ -399,9 +450,14 @@ def finalize(draft, today):
     kind = draft["strategy"]
     params = {k: v for k, v in draft.get("params", {}).items() if k in defaults(kind)}
     assumed += [key for key in STRATEGIES[kind].params if key not in params]
+    if draft.get("inferred"):
+        assumed.append("strategy")
+    exits = draft.get("exits") or {}
+    if any(key in exits for key in STOP_KEYS) and "confirm" not in exits:
+        assumed.append("confirm")
     try:
         rule = validate_rule({"ticker": draft["ticker"], "start": start.isoformat(),
-                              "end": end.isoformat(), "strategy": kind, "params": params})
+                              "end": end.isoformat(), "strategy": kind, "params": params, "exits": exits})
     except ValueError as exc:
         return {"status": "clarify", "missing": ["params"], "question": f"{exc} Уточните, пожалуйста."}
     return {"status": "ready", "rule": rule, "assumed": assumed}
@@ -430,12 +486,20 @@ def verify_rule(history, rule, assumed, today):
         for key, value in explicit.get("params", {}).items():
             if rule["params"].get(key) != value:
                 problems.append(f"{FIELD_NAMES.get(key, key)}: в запросе {value}, в правиле {rule['params'].get(key)}")
+    said, used = explicit.get("exits", {}), rule.get("exits", {})
+    for key in sorted(set(said) | set(used)):
+        if key == "confirm" and key not in said and used.get(key) == 1:
+            continue
+        if said.get(key) != used.get(key):
+            problems.append(f"{FIELD_NAMES[key]}: в запросе {said.get(key, 'нет')}, в правиле {used.get(key, 'нет')}")
     if rule["ticker"] not in find_tickers(text) and rule["ticker"].lower() not in text:
         problems.append(f"акция {rule['ticker']} не упоминается в запросе")
-    hinted = [turn for turn in turns if any(re.search(hint, turn) for hint in STRATEGY_HINTS.values())]
+    # Слова «стоп» и «тейк» относятся к выходам, а не к выбору стратегии.
+    hints = {**STRATEGY_HINTS, "buy_hold": BUY_HOLD}
+    hinted = [turn for turn in turns if any(re.search(hint, turn) for hint in hints.values())]
     if hinted:
         last = hinted[-1]
-        if not re.search(STRATEGY_HINTS[rule["strategy"]], last):
+        if not re.search(hints[rule["strategy"]], last):
             problems.append(f"в запросе нет признаков стратегии «{STRATEGIES[rule['strategy']].title}»")
         if rule["strategy"] == "price_ma" and re.search(r"пересе|крест|быстр|медленн", last):
             problems.append("в запросе пересечение двух средних, а в правиле одна средняя")
@@ -444,8 +508,15 @@ def verify_rule(history, rule, assumed, today):
         problems.append("в правиле экспоненциальная средняя, а в запросе её нет")
     if ma == "sma" and hinted and re.search(EMA, hinted[-1]):
         problems.append("в запросе экспоненциальная средняя, а в правиле простая")
+    # Числа стратегии ищутся в тексте без фраз о стопе и тейке: «стоп 3%» не может дать окно средней 3.
     values = {v for v in rule["params"].values() if isinstance(v, int)}
-    numbers = [re.findall(r"\d+", extract_period(turn, today)[2]) for turn in turns]
+    numbers = [re.findall(r"\d+", extract_period(extract_exits(turn)[1], today)[2]) for turn in turns]
+    stated = {int(token) for tokens in numbers for token in tokens}
+    if re.search(GOLDEN_CROSS, text):
+        stated |= {50, 200}
+    for key, value in rule["params"].items():
+        if isinstance(value, int) and key not in assumed and value not in stated:
+            problems.append(f"{FIELD_NAMES[key]} {value}: этого числа нет в описании правила")
     for i, (turn, tokens) in enumerate(zip(turns, numbers)):
         # Число из ранней реплики может быть заменено новым числом в следующих («лучше SMA 100»).
         overridden = any(numbers[i + 1:])
@@ -476,8 +547,9 @@ def parse(history, mode="hybrid", today=None):
     rules = merge(extract_rules(turn, today) for turn in history)
     result_meta = {"mode": mode}
     def _merge_with_rules(model):
+        # Выходы (тейк, стоп) модель не извлекает: они всегда из детерминированного разбора.
         if mode == "llm":
-            return model
+            return {**model, **({"exits": rules["exits"]} if rules.get("exits") else {})}
         # Отказы модели не используются: на dev у qwen2.5:3b их точность около 60%.
         merged = dict(rules)
         if not rules.get("unsupported"):
@@ -523,5 +595,8 @@ def parse(history, mode="hybrid", today=None):
                       "unverified_rule": result["rule"], **result_meta,
                       "question": "Не получилось однозначно понять правило: " + "; ".join(p.rstrip(".") for p in problems)
                                   + ". Опишите правило заново одной фразой или задайте параметры в карточке ниже."}
+    if re.search(FUTURE, normalize(" ".join(history))):
+        result["notes"] = ["Приложение не торгует и не выставляет заявки на завтра: оно проверяет, как правило "
+                           "сработало бы на истории. Покупка «на открытии» означает открытие дня после сигнала."]
     log.info("parse mode=%s status=%s turns=%s", result["mode"], result["status"], len(history))
     return result

@@ -1,8 +1,8 @@
 import pytest
 
 from moex_agent.data import read_cache
-from moex_agent.strategies import (describe, ema, indicators, rsi, signals, sma, validate_rule,
-                                   warmup)
+from moex_agent.strategies import (describe, ema, indicators, rsi, signal_details, signals, sma,
+                                   validate_rule, warmup)
 
 
 def rule(kind, **params):
@@ -83,6 +83,37 @@ def test_description_is_human_readable():
     assert describe(rule("price_ma", window=50)) == (
         "Держать Сбербанк (SBER), пока цена закрытия выше 50-дневной простой средней. Иначе - деньги.")
     assert "экспоненциальная" in describe(rule("ma_cross", ma="ema"))
+
+
+def with_exits(kind="buy_hold", **exits):
+    return validate_rule({"ticker": "SBER", "start": "2024-01-01", "end": "2024-06-30",
+                          "strategy": kind, "params": {}, "exits": exits})
+
+
+def test_take_profit_sells_next_open_and_does_not_rebuy():
+    decisions, reasons = signal_details(with_exits(take_profit_pct=10), bars([100, 100, 105, 111, 120, 130]), 1)
+    assert decisions == [True, True, True, False, False]
+    assert reasons == {"d004": "тейк-профит"}
+
+
+def test_stop_needs_consecutive_closes_and_ignores_intraday_spikes():
+    closes = [100, 100, 96, 99, 96, 95, 90]
+    two, reasons = signal_details(with_exits(stop_loss_pct=3, confirm=2), bars(closes), 1)
+    assert two == [True, True, True, True, True, False] and reasons == {"d006": "стоп"}
+    one, _ = signal_details(with_exits(stop_loss_pct=3), bars(closes), 1)
+    assert one == [True, True, False, False, False, False]
+    spiky = bars([100] * 6, lows=[100, 100, 50, 50, 100, 100])
+    assert signal_details(with_exits(stop_price=90), spiky, 1) == ([True] * 5, {})
+
+
+def test_exit_validation_and_description():
+    rule_ = with_exits(take_profit_pct=2, stop_price=200, confirm=2)
+    assert rule_["exits"] == {"take_profit_pct": 2.0, "stop_price": 200.0, "confirm": 2}
+    assert describe(rule_).endswith("Тейк-профит +2% от цены входа. Стоп по цене 200 руб. "
+                                    "Стоп срабатывает по 2 закрытиям подряд.")
+    assert with_exits(take_profit_pct=5, confirm=3)["exits"] == {"take_profit_pct": 5.0}
+    with pytest.raises(ValueError, match="Стоп, %"):
+        with_exits(stop_loss_pct=0)
 
 
 @pytest.mark.parametrize("kind, params", [("price_ma", {"window": 50}), ("ma_cross", {"fast": 10, "slow": 30, "ma": "ema"}),

@@ -29,6 +29,8 @@ def main(argv=None):
     if result["status"] != "ready":
         print(result["message"])
         return 1
+    for note in result.get("notes", []):
+        print(note)
     rule = result["rule"]
     print(f"{describe(rule)} Период {rule['start']} - {rule['end']}.")
     if not args.yes and input("Запустить? [Y/n] ").strip().lower() not in ("", "y", "д", "да"):
@@ -47,6 +49,8 @@ def main(argv=None):
         return 2
     for warning in verification["warnings"]:
         print(f"Необычные данные: {warning}")
+    for warning in facts.get("rule_warnings", []):
+        print(f"Внимание: {warning}")
     out = explain.explain(facts)
     if out["text"] is None:
         print("Вывод не прошёл автопроверку текста: " + "; ".join(out["problems"]))

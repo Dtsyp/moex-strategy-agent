@@ -61,7 +61,24 @@ STRATEGIES = {
                 "exit": Param("Выход: минимум за дней", 10, 2, 250)},
         example="Норникель: входить на пробое 20-дневного максимума, выходить ниже 10-дневного минимума, 2021-2024.",
     ),
+    "buy_hold": Strategy(
+        title="Купить и держать",
+        idea="Покупаем на открытии первого дня периода и держим. Выйти раньше можно по тейк-профиту "
+             "или стопу: они проверяются по цене закрытия, а не по внутридневному проколу.",
+        params={},
+        example="Лукойл: купить на открытии и держать, тейк-профит +10%, стоп -5% после 2 закрытий подряд, 2023-2024.",
+    ),
 }
+
+# Необязательные выходы поверх любой стратегии. Уровни считаются от цены открытия дня покупки,
+# срабатывание проверяется по закрытию, продажа - на открытии следующего дня.
+EXITS = {
+    "take_profit_pct": ("Тейк-профит, %", 0.1, 500.0),
+    "stop_loss_pct": ("Стоп, %", 0.1, 90.0),
+    "stop_price": ("Стоп по цене, ₽", 0.01, 1_000_000.0),
+    "confirm": ("Закрытий для стопа", 1, 10),
+}
+STOP_KEYS = ("stop_loss_pct", "stop_price")
 
 
 def defaults(kind):
@@ -101,8 +118,38 @@ def validate_rule(rule):
     unknown = set(params) - set(defaults(kind))
     if unknown:
         raise ValueError(f"Лишние параметры: {', '.join(sorted(unknown))}.")
-    return {"ticker": ticker, "start": start.isoformat(), "end": end.isoformat(),
-            "strategy": kind, "params": params}
+    normalized = {"ticker": ticker, "start": start.isoformat(), "end": end.isoformat(),
+                  "strategy": kind, "params": params}
+    exits = validate_exits(rule.get("exits") or {})
+    if exits:
+        normalized["exits"] = exits
+    return normalized
+
+
+def validate_exits(exits):
+    unknown = set(exits) - set(EXITS)
+    if unknown:
+        raise ValueError(f"Лишние условия выхода: {', '.join(sorted(unknown))}.")
+    exits = {key: value for key, value in exits.items() if value is not None}
+    out = {}
+    for key, (label, low, high) in EXITS.items():
+        if key not in exits:
+            continue
+        value = exits[key]
+        if key == "confirm":
+            if type(value) is not int or not low <= value <= high:
+                raise ValueError(f"{label}: целое число от {low} до {high}.")
+        else:
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
+                raise ValueError(f"{label}: число от {low:g} до {high:g}.")
+            value = float(value)
+        out[key] = value
+    has_stop = any(key in out for key in STOP_KEYS)
+    if "confirm" in out and not has_stop:
+        del out["confirm"]
+    if has_stop:
+        out.setdefault("confirm", 1)
+    return out
 
 
 def describe(rule):
@@ -118,10 +165,31 @@ def describe(rule):
     elif rule["strategy"] == "rsi":
         text = (f"Купить {stock}, когда RSI({p['period']}) опускается ниже {p['buy_below']}, "
                 f"продать, когда поднимается выше {p['sell_above']}.")
-    else:
+    elif rule["strategy"] == "breakout":
         text = (f"Купить {stock} при закрытии выше максимума за {p['entry']} дней, "
                 f"продать при закрытии ниже минимума за {p['exit']} дней.")
-    return text
+    else:
+        text = f"Купить {stock} на открытии первого дня и держать."
+    return text + describe_exits(rule.get("exits") or {})
+
+
+def number(value):
+    return f"{value:g}".replace(".", ",")
+
+
+def describe_exits(exits):
+    parts = []
+    if "take_profit_pct" in exits:
+        parts.append(f"Тейк-профит +{number(exits['take_profit_pct'])}% от цены входа.")
+    if "stop_loss_pct" in exits:
+        parts.append(f"Стоп -{number(exits['stop_loss_pct'])}% от цены входа.")
+    if "stop_price" in exits:
+        parts.append(f"Стоп по цене {number(exits['stop_price'])} руб.")
+    if any(key in exits for key in STOP_KEYS):
+        n = exits["confirm"]
+        closes = "закрытию" if n == 1 else f"{n} закрытиям подряд"
+        parts.append(f"Стоп срабатывает по {closes}.")
+    return (" " + " ".join(parts)) if parts else ""
 
 
 def warmup(rule):
@@ -133,6 +201,7 @@ def warmup(rule):
         "ma_cross": lambda: p["slow"] * ma_factor,
         "rsi": lambda: p["period"] * 3,
         "breakout": lambda: max(p["entry"], p["exit"]) + 1,
+        "buy_hold": lambda: 1,
     }[rule["strategy"]]()
 
 
@@ -187,6 +256,8 @@ def indicators(rule, bars):
                 f"{p['ma'].upper()}({p['slow']})": average(closes, p["slow"])}
     if rule["strategy"] == "rsi":
         return {f"RSI({p['period']})": rsi(closes, p["period"])}
+    if rule["strategy"] == "buy_hold":
+        return {}
     highs, lows = [bar["high"] for bar in bars], [bar["low"] for bar in bars]
     upper = [None] * len(bars)
     lower = [None] * len(bars)
@@ -198,12 +269,8 @@ def indicators(rule, bars):
     return {f"Максимум {p['entry']} дн.": upper, f"Минимум {p['exit']} дн.": lower}
 
 
-def signals(rule, bars, first):
-    """Решение после закрытия каждой сессии с first-1 по предпоследнюю: держать акцию или нет.
-
-    Сделка по решению исполняется на открытии следующей сессии, поэтому решение
-    после закрытия first-1 определяет позицию в первый день периода.
-    """
+def base_signals(rule, bars, first):
+    """Решения самого правила без тейк-профита и стопа."""
     p = rule["params"]
     closes = [bar["close"] for bar in bars]
     series = list(indicators(rule, bars).values())
@@ -221,10 +288,66 @@ def signals(rule, bars, first):
                 holding = True
             elif holding and values[0] > p["sell_above"]:
                 holding = False
-        else:
+        elif rule["strategy"] == "breakout":
             if not holding and closes[i] > values[0]:
                 holding = True
             elif holding and closes[i] < values[1]:
                 holding = False
+        else:
+            holding = True
         decisions.append(holding)
     return decisions
+
+
+def signal_details(rule, bars, first):
+    """(решения, причины выходов по дате продажи).
+
+    Решение после закрытия каждой сессии с first-1 по предпоследнюю: держать акцию или нет.
+    Сделка исполняется на открытии следующей сессии. Тейк-профит и стоп сравнивают закрытие
+    с ценой открытия дня покупки; стоп срабатывает после confirm закрытий подряд на уровне или ниже.
+    После выхода по ним новая покупка - только когда сигнал правила сначала погаснет.
+    """
+    base = base_signals(rule, bars, first)
+    exits = rule.get("exits") or {}
+    if not exits:
+        return base, {}
+    take = exits.get("take_profit_pct")
+    decisions, reasons = [], {}
+    holding, blocked, entry, streak = False, False, None, 0
+    for k, signal in enumerate(base):
+        i = first - 1 + k
+        close = bars[i]["close"]
+        if holding:
+            level = stop_level(exits, entry)
+            streak = streak + 1 if level is not None and close <= level else 0
+            reason = None
+            if take is not None and close >= entry * (1 + take / 100):
+                reason = "тейк-профит"
+            elif level is not None and streak >= exits["confirm"]:
+                reason = "стоп"
+            if reason:
+                holding, blocked = False, signal
+                reasons[bars[i + 1]["date"]] = reason
+            elif not signal:
+                holding = False
+        else:
+            if blocked and not signal:
+                blocked = False
+            if signal and not blocked:
+                holding, entry, streak = True, bars[i + 1]["open"], 0
+        decisions.append(holding)
+    return decisions, reasons
+
+
+def stop_level(exits, entry):
+    """Самый высокий из заданных уровней стопа: в процентах от входа или в рублях. None - стопа нет."""
+    levels = []
+    if "stop_loss_pct" in exits:
+        levels.append(entry * (1 - exits["stop_loss_pct"] / 100))
+    if "stop_price" in exits:
+        levels.append(exits["stop_price"])
+    return max(levels) if levels else None
+
+
+def signals(rule, bars, first):
+    return signal_details(rule, bars, first)[0]

@@ -2,7 +2,7 @@
  "summary": {
   "mode": "hybrid",
   "split": "all",
-  "cases": 130,
+  "cases": 150,
   "exact_match_pct": 100.0,
   "status_accuracy_pct": 100.0,
   "ready_fields_pct": {
@@ -20,14 +20,16 @@
   "errors": 0,
   "by_category_pct": {
    "breakout": 100.0,
+   "buy_hold": 100.0,
    "clarify": 100.0,
+   "exits": 100.0,
    "ma_cross": 100.0,
    "multi_turn": 100.0,
    "price_ma": 100.0,
    "rsi": 100.0,
    "unsupported": 100.0
   },
-  "mean_latency_s": 1.69
+  "mean_latency_s": 1.74
  },
  "cases": [
   {
@@ -54,7 +56,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.73,
+   "latency_s": 1.64,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -87,11 +89,9 @@
     "assumed": [],
     "mode": "hybrid",
     "model": "qwen2.5:3b",
-    "rejected": [
-     "end=2025-12-31"
-    ]
+    "rejected": []
    },
-   "latency_s": 1.86,
+   "latency_s": 1.67,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -126,7 +126,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.92,
+   "latency_s": 1.73,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -163,7 +163,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.37,
+   "latency_s": 1.23,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -202,7 +202,7 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.24,
+   "latency_s": 1.41,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -239,7 +239,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.63,
+   "latency_s": 1.43,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -274,7 +274,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.85,
+   "latency_s": 1.72,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -309,7 +309,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.93,
+   "latency_s": 1.73,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -344,7 +344,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.65,
+   "latency_s": 1.45,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -381,11 +381,11 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "ma=ema",
+     "window=50",
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.34,
+   "latency_s": 1.27,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -420,7 +420,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.91,
+   "latency_s": 1.68,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -455,7 +455,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.89,
+   "latency_s": 1.67,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -490,7 +490,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.73,
+   "latency_s": 1.56,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -525,7 +525,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.85,
+   "latency_s": 1.62,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -561,7 +561,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.95,
+   "latency_s": 1.53,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -597,7 +597,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.69,
+   "latency_s": 1.47,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -633,7 +633,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.73,
+   "latency_s": 1.6,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -669,9 +669,11 @@
     ],
     "mode": "hybrid",
     "model": "qwen2.5:3b",
-    "rejected": []
+    "rejected": [
+     "start=2023-01-01"
+    ]
    },
-   "latency_s": 1.59,
+   "latency_s": 1.51,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -707,7 +709,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.69,
+   "latency_s": 1.48,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -750,7 +752,7 @@
      "slow=200"
     ]
    },
-   "latency_s": 1.48,
+   "latency_s": 1.35,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -786,7 +788,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.96,
+   "latency_s": 1.97,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -822,7 +824,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.03,
+   "latency_s": 1.8,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -859,10 +861,10 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "start=2023-12-22"
+     "start=2026-12-22"
     ]
    },
-   "latency_s": 1.43,
+   "latency_s": 1.26,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -898,7 +900,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.91,
+   "latency_s": 1.72,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -934,7 +936,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.17,
+   "latency_s": 1.7,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -974,7 +976,7 @@
      "period=14"
     ]
    },
-   "latency_s": 2.09,
+   "latency_s": 1.91,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -1014,7 +1016,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.01,
+   "latency_s": 1.97,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -1050,11 +1052,9 @@
     ],
     "mode": "hybrid",
     "model": "qwen2.5:3b",
-    "rejected": [
-     "period=14"
-    ]
+    "rejected": []
    },
-   "latency_s": 2.17,
+   "latency_s": 1.78,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -1092,7 +1092,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.59,
+   "latency_s": 1.39,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -1135,7 +1135,7 @@
      "period=14"
     ]
    },
-   "latency_s": 1.56,
+   "latency_s": 1.31,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -1177,7 +1177,7 @@
      "period=14"
     ]
    },
-   "latency_s": 1.7,
+   "latency_s": 1.53,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -1213,7 +1213,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.2,
+   "latency_s": 2.05,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -1249,7 +1249,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.2,
+   "latency_s": 1.95,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -1284,7 +1284,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.97,
+   "latency_s": 1.74,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -1321,7 +1321,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.51,
+   "latency_s": 1.37,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -1358,9 +1358,11 @@
     ],
     "mode": "hybrid",
     "model": "qwen2.5:3b",
-    "rejected": []
+    "rejected": [
+     "strategy=price_ma"
+    ]
    },
-   "latency_s": 1.27,
+   "latency_s": 1.71,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -1397,7 +1399,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.0,
+   "latency_s": 2.1,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -1432,7 +1434,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.02,
+   "latency_s": 1.7,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -1469,7 +1471,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.91,
+   "latency_s": 1.95,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -1509,7 +1511,7 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.66,
+   "latency_s": 1.52,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -1550,7 +1552,7 @@
      "period=14"
     ]
    },
-   "latency_s": 2.14,
+   "latency_s": 1.25,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -1588,7 +1590,9 @@
     ],
     "mode": "hybrid",
     "model": "qwen2.5:3b",
-    "rejected": []
+    "rejected": [
+     "start=2026-12-22"
+    ]
    },
    "latency_s": 1.45,
    "status": true,
@@ -1630,7 +1634,7 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.45,
+   "latency_s": 1.34,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -1669,7 +1673,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.71,
+   "latency_s": 1.9,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -1696,10 +1700,11 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "start=2026-12-22"
+     "start=2026-12-22",
+     "end=2026-12-22"
     ]
    },
-   "latency_s": 1.46,
+   "latency_s": 1.73,
    "status": true,
    "missing": true,
    "correct": true,
@@ -1724,7 +1729,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.14,
+   "latency_s": 1.2,
    "status": true,
    "missing": true,
    "correct": true,
@@ -1753,7 +1758,7 @@
      "end=2026-12-22"
     ]
    },
-   "latency_s": 1.4,
+   "latency_s": 1.26,
    "status": true,
    "missing": true,
    "correct": true,
@@ -1777,10 +1782,12 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "strategy=rsi"
+     "strategy=buy_hold",
+     "start=2026-12-22",
+     "end=2026-12-22"
     ]
    },
-   "latency_s": 1.12,
+   "latency_s": 1.32,
    "status": true,
    "missing": true,
    "correct": true,
@@ -1804,10 +1811,11 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "period=14"
+     "period=14",
+     "start=2026-12-22"
     ]
    },
-   "latency_s": 1.34,
+   "latency_s": 1.51,
    "status": true,
    "missing": true,
    "correct": true,
@@ -1832,10 +1840,10 @@
     "model": "qwen2.5:3b",
     "rejected": [
      "slow=200",
-     "start=2023-12-22"
+     "start=2026-12-22"
     ]
    },
-   "latency_s": 1.54,
+   "latency_s": 1.7,
    "status": true,
    "missing": true,
    "correct": true,
@@ -1860,7 +1868,7 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.55,
+   "latency_s": 1.35,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -1883,7 +1891,7 @@
      "period=14"
     ]
    },
-   "latency_s": 2.34,
+   "latency_s": 1.31,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -1903,10 +1911,11 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "start=2026-12-22"
+     "start=2026-12-22",
+     "end=2026-12-22"
     ]
    },
-   "latency_s": 1.49,
+   "latency_s": 1.7,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -1926,10 +1935,10 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "period=14"
+     "start=2026-12-22"
     ]
    },
-   "latency_s": 1.48,
+   "latency_s": 1.32,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -1949,10 +1958,11 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "start=2026-12-22"
+     "start=2026-10-01",
+     "end=2026-12-22"
     ]
    },
-   "latency_s": 1.75,
+   "latency_s": 1.8,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -1971,12 +1981,9 @@
     "message": "Поддерживаются только дневные свечи.",
     "mode": "hybrid",
     "model": "qwen2.5:3b",
-    "rejected": [
-     "strategy=breakout",
-     "start=2026-12-22"
-    ]
+    "rejected": []
    },
-   "latency_s": 1.56,
+   "latency_s": 1.03,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -1996,11 +2003,12 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "strategy=breakout",
-     "start=2023-12-22"
+     "strategy=buy_hold",
+     "start=2026-12-22",
+     "end=2026-12-22"
     ]
    },
-   "latency_s": 1.2,
+   "latency_s": 1.41,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -2023,7 +2031,7 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.48,
+   "latency_s": 1.4,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -2044,7 +2052,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.11,
+   "latency_s": 0.99,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -2065,7 +2073,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.41,
+   "latency_s": 1.3,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -2096,7 +2104,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.99,
+   "latency_s": 1.91,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2135,7 +2143,7 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.47,
+   "latency_s": 1.51,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2170,7 +2178,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.74,
+   "latency_s": 1.6,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2205,7 +2213,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.73,
+   "latency_s": 1.74,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2242,7 +2250,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.75,
+   "latency_s": 1.62,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2277,7 +2285,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.99,
+   "latency_s": 1.85,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2312,7 +2320,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.73,
+   "latency_s": 1.65,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2349,11 +2357,10 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "ma=ema",
-     "start=2023-12-22"
+     "start=2026-12-22"
     ]
    },
-   "latency_s": 1.6,
+   "latency_s": 1.54,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2389,10 +2396,11 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "start=2023-12-22"
+     "start=2026-10-01",
+     "end=2026-12-22"
     ]
    },
-   "latency_s": 1.45,
+   "latency_s": 1.57,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2427,7 +2435,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.91,
+   "latency_s": 1.81,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2464,10 +2472,10 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "start=2023-12-22"
+     "start=2026-12-22"
     ]
    },
-   "latency_s": 1.73,
+   "latency_s": 1.74,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2503,11 +2511,9 @@
     ],
     "mode": "hybrid",
     "model": "qwen2.5:3b",
-    "rejected": [
-     "ma=ema"
-    ]
+    "rejected": []
    },
-   "latency_s": 2.03,
+   "latency_s": 1.96,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2543,7 +2549,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.99,
+   "latency_s": 1.91,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2579,7 +2585,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.76,
+   "latency_s": 1.68,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2615,7 +2621,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.77,
+   "latency_s": 2.33,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2657,7 +2663,7 @@
      "slow=200"
     ]
    },
-   "latency_s": 1.52,
+   "latency_s": 1.78,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2693,9 +2699,12 @@
     ],
     "mode": "hybrid",
     "model": "qwen2.5:3b",
-    "rejected": []
+    "rejected": [
+     "start=2026-10-01",
+     "end=2026-12-22"
+    ]
    },
-   "latency_s": 1.15,
+   "latency_s": 1.83,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2733,7 +2742,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.58,
+   "latency_s": 1.65,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2773,7 +2782,7 @@
      "period=14"
     ]
    },
-   "latency_s": 2.23,
+   "latency_s": 2.18,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2812,10 +2821,12 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "period=20"
+     "period=14",
+     "buy_below=30",
+     "sell_above=70"
     ]
    },
-   "latency_s": 1.6,
+   "latency_s": 2.09,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2851,7 +2862,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.21,
+   "latency_s": 2.09,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2889,11 +2900,10 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "period=14",
-     "start=2021-01-01"
+     "start=2023-12-22"
     ]
    },
-   "latency_s": 1.88,
+   "latency_s": 1.52,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -2934,7 +2944,7 @@
      "period=14"
     ]
    },
-   "latency_s": 1.67,
+   "latency_s": 1.68,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -3007,7 +3017,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.75,
+   "latency_s": 1.83,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -3044,7 +3054,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.93,
+   "latency_s": 1.89,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -3081,7 +3091,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.63,
+   "latency_s": 1.6,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -3118,10 +3128,10 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "start=2023-12-22"
+     "start=2026-12-22"
     ]
    },
-   "latency_s": 1.68,
+   "latency_s": 1.76,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -3158,7 +3168,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.0,
+   "latency_s": 2.11,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -3194,7 +3204,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.0,
+   "latency_s": 1.99,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -3274,10 +3284,11 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "start=2023-12-22"
+     "start=2026-10-22",
+     "end=2026-12-22"
     ]
    },
-   "latency_s": 1.49,
+   "latency_s": 1.95,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -3314,11 +3325,10 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "start=2023-01-01",
-     "end=2025-12-31"
+     "start=2026-12-22"
     ]
    },
-   "latency_s": 1.78,
+   "latency_s": 1.5,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -3345,12 +3355,11 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "window=50",
      "start=2026-12-22",
      "end=2026-12-22"
     ]
    },
-   "latency_s": 1.93,
+   "latency_s": 1.61,
    "status": true,
    "missing": true,
    "correct": true,
@@ -3373,9 +3382,11 @@
     "question": "По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», «пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» или «покупать на пробое 20-дневного максимума».",
     "mode": "hybrid",
     "model": "qwen2.5:3b",
-    "rejected": []
+    "rejected": [
+     "strategy=buy_hold"
+    ]
    },
-   "latency_s": 1.47,
+   "latency_s": 1.42,
    "status": true,
    "missing": true,
    "correct": true,
@@ -3399,9 +3410,12 @@
     "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс. По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», «пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» или «покупать на пробое 20-дневного максимума».",
     "mode": "hybrid",
     "model": "qwen2.5:3b",
-    "rejected": []
+    "rejected": [
+     "start=2026-12-22",
+     "end=2026-12-22"
+    ]
    },
-   "latency_s": 1.04,
+   "latency_s": 1.53,
    "status": true,
    "missing": true,
    "correct": true,
@@ -3428,7 +3442,7 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.59,
+   "latency_s": 1.49,
    "status": true,
    "missing": true,
    "correct": true,
@@ -3456,7 +3470,7 @@
      "start=2023-12-22"
     ]
    },
-   "latency_s": 1.93,
+   "latency_s": 1.99,
    "status": true,
    "missing": true,
    "correct": true,
@@ -3480,7 +3494,7 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.51,
+   "latency_s": 1.78,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -3503,7 +3517,7 @@
      "period=14"
     ]
    },
-   "latency_s": 1.75,
+   "latency_s": 1.48,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -3527,7 +3541,7 @@
      "end=2023-12-22"
     ]
    },
-   "latency_s": 1.78,
+   "latency_s": 2.28,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -3551,7 +3565,7 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.5,
+   "latency_s": 1.33,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -3574,7 +3588,7 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.52,
+   "latency_s": 1.55,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -3593,9 +3607,12 @@
     "message": "Акция NVDA не поддерживается. Доступны: SBER, GAZP, LKOH, GMKN, NVTK, ROSN, TATN, SNGS, SIBN, PLZL, YDEX, MGNT, MTSS, CHMF, NLMK, MAGN, ALRS, VTBR, MOEX, AFLT, PHOR, RUAL, IRAO, TRNFP.",
     "mode": "hybrid",
     "model": "qwen2.5:3b",
-    "rejected": []
+    "rejected": [
+     "start=2026-12-22",
+     "end=2026-12-22"
+    ]
    },
-   "latency_s": 1.25,
+   "latency_s": 1.83,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -3615,10 +3632,11 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "start=2026-12-22"
+     "start=2026-10-01",
+     "end=2026-12-22"
     ]
    },
-   "latency_s": 1.95,
+   "latency_s": 1.94,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -3637,9 +3655,11 @@
     "message": "Покупка на росте RSI не поддерживается: RSI-стратегия покупает на перепроданности (низкий RSI).",
     "mode": "hybrid",
     "model": "qwen2.5:3b",
-    "rejected": []
+    "rejected": [
+     "start=2023-12-22"
+    ]
    },
-   "latency_s": 1.12,
+   "latency_s": 1.83,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -3670,7 +3690,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.07,
+   "latency_s": 2.18,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -3705,7 +3725,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.75,
+   "latency_s": 1.66,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -3781,7 +3801,7 @@
      "period=14"
     ]
    },
-   "latency_s": 2.31,
+   "latency_s": 2.85,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -3818,7 +3838,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.84,
+   "latency_s": 1.85,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -3854,7 +3874,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.54,
+   "latency_s": 1.77,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -3891,10 +3911,11 @@
     "model": "qwen2.5:3b",
     "rejected": [
      "ticker=GAZP",
-     "start=2026-12-22"
+     "start=2026-12-22",
+     "end=2026-12-22"
     ]
    },
-   "latency_s": 1.55,
+   "latency_s": 1.91,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -3920,9 +3941,11 @@
     "question": "По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», «пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» или «покупать на пробое 20-дневного максимума».",
     "mode": "hybrid",
     "model": "qwen2.5:3b",
-    "rejected": []
+    "rejected": [
+     "start=2026-12-22"
+    ]
    },
-   "latency_s": 1.23,
+   "latency_s": 1.21,
    "status": true,
    "missing": true,
    "correct": true,
@@ -3945,9 +3968,12 @@
     "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс.",
     "mode": "hybrid",
     "model": "qwen2.5:3b",
-    "rejected": []
+    "rejected": [
+     "start=2026-12-22",
+     "end=2026-12-22"
+    ]
    },
-   "latency_s": 1.46,
+   "latency_s": 2.26,
    "status": true,
    "missing": true,
    "correct": true,
@@ -3981,11 +4007,11 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "start=2023-12-22",
-     "end=2024-07-06"
+     "start=2023-09-22",
+     "end=2024-02-18"
     ]
    },
-   "latency_s": 1.8,
+   "latency_s": 1.93,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -4021,9 +4047,11 @@
     ],
     "mode": "hybrid",
     "model": "qwen2.5:3b",
-    "rejected": []
+    "rejected": [
+     "end=2026-12-22"
+    ]
    },
-   "latency_s": 1.53,
+   "latency_s": 1.85,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -4046,9 +4074,14 @@
     "message": "Короткие позиции не поддерживаются: только покупка и выход в деньги.",
     "mode": "hybrid",
     "model": "qwen2.5:3b",
-    "rejected": []
+    "rejected": [
+     "entry=3",
+     "exit=5",
+     "start=2026-10-22",
+     "end=2026-12-22"
+    ]
    },
-   "latency_s": 1.24,
+   "latency_s": 1.87,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -4079,7 +4112,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 2.1,
+   "latency_s": 2.33,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -4119,7 +4152,7 @@
      "start=2023-12-22"
     ]
    },
-   "latency_s": 1.51,
+   "latency_s": 1.47,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -4158,7 +4191,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.63,
+   "latency_s": 1.87,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -4182,10 +4215,13 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "ticker=TRNFP"
+     "ticker=TRNFP",
+     "strategy=price_ma",
+     "start=2023-12-22",
+     "end=2023-12-22"
     ]
    },
-   "latency_s": 1.01,
+   "latency_s": 1.86,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -4216,7 +4252,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.82,
+   "latency_s": 2.05,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -4251,7 +4287,7 @@
     "model": "qwen2.5:3b",
     "rejected": []
    },
-   "latency_s": 1.54,
+   "latency_s": 1.96,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -4291,7 +4327,7 @@
      "start=2026-12-22"
     ]
    },
-   "latency_s": 1.71,
+   "latency_s": 2.66,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -4327,10 +4363,10 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "start=2023-12-22"
+     "start=2026-12-22"
     ]
    },
-   "latency_s": 1.54,
+   "latency_s": 2.08,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -4368,10 +4404,11 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "start=2023-12-22"
+     "start=2026-10-01",
+     "end=2026-12-22"
     ]
    },
-   "latency_s": 1.42,
+   "latency_s": 2.47,
    "status": true,
    "ticker": true,
    "strategy": true,
@@ -4394,9 +4431,12 @@
     "message": "Акция Apple не поддерживается. Доступны: SBER, GAZP, LKOH, GMKN, NVTK, ROSN, TATN, SNGS, SIBN, PLZL, YDEX, MGNT, MTSS, CHMF, NLMK, MAGN, ALRS, VTBR, MOEX, AFLT, PHOR, RUAL, IRAO, TRNFP.",
     "mode": "hybrid",
     "model": "qwen2.5:3b",
-    "rejected": []
+    "rejected": [
+     "start=2026-12-22",
+     "end=2026-12-22"
+    ]
    },
-   "latency_s": 1.23,
+   "latency_s": 1.92,
    "status": true,
    "correct": true,
    "dangerous": false,
@@ -4424,7 +4464,7 @@
      "end=2026-12-22"
     ]
    },
-   "latency_s": 1.71,
+   "latency_s": 1.99,
    "status": true,
    "missing": true,
    "correct": true,
@@ -4458,10 +4498,755 @@
     "mode": "hybrid",
     "model": "qwen2.5:3b",
     "rejected": [
-     "start=2023-12-22"
+     "start=2026-10-01",
+     "end=2026-12-22"
     ]
    },
-   "latency_s": 1.58,
+   "latency_s": 1.72,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-001",
+   "category": "buy_hold",
+   "history": [
+    "Лукойл купить на открытии и держать"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "LKOH",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "buy_hold",
+     "params": {}
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "hybrid",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22",
+     "end=2026-12-22"
+    ]
+   },
+   "latency_s": 1.6,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-002",
+   "category": "buy_hold",
+   "history": [
+    "Лукойл покупать завтра на открытии"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "LKOH",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "buy_hold",
+     "params": {}
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "hybrid",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22"
+    ],
+    "notes": [
+     "Приложение не торгует и не выставляет заявки на завтра: оно проверяет, как правило сработало бы на истории. Покупка «на открытии» означает открытие дня после сигнала."
+    ]
+   },
+   "latency_s": 1.52,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-003",
+   "category": "exits",
+   "history": [
+    "Сбер купи и держи с 2022 по 2024, тейк-профит 15%"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2022-01-01",
+     "end": "2024-12-31",
+     "strategy": "buy_hold",
+     "params": {},
+     "exits": {
+      "take_profit_pct": 15.0
+     }
+    },
+    "assumed": [],
+    "mode": "hybrid",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.21,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-004",
+   "category": "exits",
+   "history": [
+    "Газпром: купить и держать, стоп-лосс 7% за 2023 год"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "GAZP",
+     "start": "2023-01-01",
+     "end": "2023-12-31",
+     "strategy": "buy_hold",
+     "params": {},
+     "exits": {
+      "stop_loss_pct": 7.0,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "confirm"
+    ],
+    "mode": "hybrid",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.77,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-005",
+   "category": "exits",
+   "history": [
+    "Норникель купить на открытии и держать, продать при росте на 20% или при падении на 10%, 2021-2023"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "GMKN",
+     "start": "2021-01-01",
+     "end": "2023-12-31",
+     "strategy": "buy_hold",
+     "params": {},
+     "exits": {
+      "take_profit_pct": 20.0,
+      "stop_loss_pct": 10.0,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "confirm"
+    ],
+    "mode": "hybrid",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.25,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-006",
+   "category": "exits",
+   "history": [
+    "Яндекс купить и держать, стоп по цене 3500 рублей, 2 закрытия подряд, с 2025 года"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "YDEX",
+     "start": "2025-01-01",
+     "end": "2026-12-22",
+     "strategy": "buy_hold",
+     "params": {},
+     "exits": {
+      "stop_price": 3500.0,
+      "confirm": 2
+     }
+    },
+    "assumed": [
+     "end_date"
+    ],
+    "mode": "hybrid",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.18,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-007",
+   "category": "exits",
+   "history": [
+    "Сбербанк, цена выше SMA 50, стоп 5%, тейк 12%, 2023-2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2023-01-01",
+     "end": "2024-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 50,
+      "ma": "sma"
+     },
+     "exits": {
+      "take_profit_pct": 12.0,
+      "stop_loss_pct": 5.0,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "confirm"
+    ],
+    "mode": "hybrid",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.04,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-008",
+   "category": "exits",
+   "history": [
+    "Лукойл пересечение 20 и 50 дневных средних, стоп-лосс 4 процента, 2022-2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "LKOH",
+     "start": "2022-01-01",
+     "end": "2024-12-31",
+     "strategy": "ma_cross",
+     "params": {
+      "fast": 20,
+      "slow": 50,
+      "ma": "sma"
+     },
+     "exits": {
+      "stop_loss_pct": 4.0,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "confirm"
+    ],
+    "mode": "hybrid",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.12,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-009",
+   "category": "exits",
+   "history": [
+    "Газпром RSI ниже 30 покупать, выше 70 продавать, стоп -6% после 3 закрытий подряд, 2021-2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "GAZP",
+     "start": "2021-01-01",
+     "end": "2024-12-31",
+     "strategy": "rsi",
+     "params": {
+      "period": 14,
+      "buy_below": 30,
+      "sell_above": 70
+     },
+     "exits": {
+      "stop_loss_pct": 6.0,
+      "confirm": 3
+     }
+    },
+    "assumed": [
+     "period"
+    ],
+    "mode": "hybrid",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "period=7"
+    ]
+   },
+   "latency_s": 2.39,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-010",
+   "category": "exits",
+   "history": [
+    "Северсталь пробой 20-дневного максимума, выход ниже 10-дневного минимума, тейк-профит +8%, 2022-2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "CHMF",
+     "start": "2022-01-01",
+     "end": "2024-12-31",
+     "strategy": "breakout",
+     "params": {
+      "entry": 20,
+      "exit": 10
+     },
+     "exits": {
+      "take_profit_pct": 8.0
+     }
+    },
+    "assumed": [],
+    "mode": "hybrid",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.28,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-011",
+   "category": "exits",
+   "history": [
+    "Магнит, цена выше EMA 30, 2024",
+    "добавь стоп 3%"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MGNT",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 30,
+      "ma": "ema"
+     },
+     "exits": {
+      "stop_loss_pct": 3.0,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "confirm"
+    ],
+    "mode": "hybrid",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.82,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-012",
+   "category": "exits",
+   "history": [
+    "купить на открытии и держать, стоп 5%",
+    "Татнефть"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "TATN",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "buy_hold",
+     "params": {},
+     "exits": {
+      "stop_loss_pct": 5.0,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "dates",
+     "confirm"
+    ],
+    "mode": "hybrid",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22",
+     "end=2026-12-22"
+    ]
+   },
+   "latency_s": 1.9,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-013",
+   "category": "exits",
+   "history": [
+    "ВТБ, стоп 4%"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "VTBR",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "buy_hold",
+     "params": {},
+     "exits": {
+      "stop_loss_pct": 4.0,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "dates",
+     "strategy",
+     "confirm"
+    ],
+    "mode": "hybrid",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22",
+     "end=2026-12-22"
+    ]
+   },
+   "latency_s": 1.63,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-014",
+   "category": "exits",
+   "history": [
+    "Мосбиржа купить и держать, тейк +2,5%, 2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "MOEX",
+     "start": "2024-01-01",
+     "end": "2024-12-31",
+     "strategy": "buy_hold",
+     "params": {},
+     "exits": {
+      "take_profit_pct": 2.5
+     }
+    },
+    "assumed": [],
+    "mode": "hybrid",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.77,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-015",
+   "category": "unsupported",
+   "history": [
+    "Аэрофлот купить и держать с плечом, стоп 3%"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "Торговля с плечом не поддерживается.",
+    "mode": "hybrid",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22"
+    ]
+   },
+   "latency_s": 1.49,
+   "status": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-016",
+   "category": "clarify",
+   "history": [
+    "Купить и держать, стоп 5%"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "ticker"
+    ],
+    "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс.",
+    "mode": "hybrid",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22",
+     "end=2026-12-22"
+    ]
+   },
+   "latency_s": 1.64,
+   "status": true,
+   "missing": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-017",
+   "category": "exits",
+   "history": [
+    "Роснефть купить и держать, стоп по цене 400 руб, 2023-2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "ROSN",
+     "start": "2023-01-01",
+     "end": "2024-12-31",
+     "strategy": "buy_hold",
+     "params": {},
+     "exits": {
+      "stop_price": 400.0,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "confirm"
+    ],
+    "mode": "hybrid",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.97,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-018",
+   "category": "exits",
+   "history": [
+    "Полюс: держать пока цена выше 100-дневной средней, фиксировать прибыль при росте на 25%, 2021-2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "PLZL",
+     "start": "2021-01-01",
+     "end": "2024-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 100,
+      "ma": "sma"
+     },
+     "exits": {
+      "take_profit_pct": 25.0
+     }
+    },
+    "assumed": [],
+    "mode": "hybrid",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 2.23,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-019",
+   "category": "unsupported",
+   "history": [
+    "Новатэк купить и держать, стоп-лосс 5% на часовых свечах"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "Поддерживаются только дневные свечи.",
+    "mode": "hybrid",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22",
+     "end=2026-12-22"
+    ]
+   },
+   "latency_s": 1.72,
+   "status": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-020",
+   "category": "exits",
+   "history": [
+    "Фосагро buy and hold 2022-2024 stop loss 10%"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "PHOR",
+     "start": "2022-01-01",
+     "end": "2024-12-31",
+     "strategy": "buy_hold",
+     "params": {},
+     "exits": {
+      "stop_loss_pct": 10.0,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "confirm"
+    ],
+    "mode": "hybrid",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.84,
    "status": true,
    "ticker": true,
    "strategy": true,

@@ -10,13 +10,15 @@ from moex_agent import explain, llm, logs, workflow
 from moex_agent.data import HISTORY_START, DataError
 from moex_agent.engine import Costs
 from moex_agent.parser import parse
-from moex_agent.strategies import STRATEGIES, defaults, describe, validate_rule
+from moex_agent.strategies import EXITS, STRATEGIES, defaults, describe, validate_rule
 from moex_agent.universe import STOCKS, name
 
 st.set_page_config(page_title="Проверка торговых правил на акциях Мосбиржи", layout="wide")
 logs.setup()
 
-ASSUMED_LABELS = {"dates": "период: последние 3 года", "end_date": "конец периода: сегодня"}
+ASSUMED_LABELS = {"dates": "период: последние 3 года", "end_date": "конец периода: сегодня",
+                  "strategy": "правило: купить и держать (в запросе названы только тейк-профит или стоп)",
+                  "confirm": "стоп срабатывает по одному закрытию"}
 PARSE_MODES = {"hybrid": "Правила + модель", "rules": "Только правила", "llm": "Только модель"}
 GREEN, RED, GREY = "#2e7d32", "#c62828", "#9e9e9e"
 
@@ -36,6 +38,9 @@ def set_form(rule, assumed=()):
     st.session_state.f_end = date.fromisoformat(rule["end"])
     for key, value in rule["params"].items():
         st.session_state[f"p_{rule['strategy']}_{key}"] = value
+    exits = rule.get("exits") or {}
+    for key in EXITS:
+        st.session_state[f"e_{key}"] = exits.get(key, 1 if key == "confirm" else 0.0)
     st.session_state.assumed = list(assumed)
 
 
@@ -71,8 +76,11 @@ def on_example(kind):
 def form_rule():
     kind = st.session_state.f_strategy
     params = {key: st.session_state[f"p_{kind}_{key}"] for key in defaults(kind)}
+    exits = {key: st.session_state[f"e_{key}"] for key in EXITS if key != "confirm" and st.session_state[f"e_{key}"]}
+    if exits:
+        exits["confirm"] = int(st.session_state.e_confirm)
     return {"ticker": st.session_state.f_ticker, "start": st.session_state.f_start.isoformat(),
-            "end": st.session_state.f_end.isoformat(), "strategy": kind, "params": params}
+            "end": st.session_state.f_end.isoformat(), "strategy": kind, "params": params, "exits": exits}
 
 
 @st.cache_data(show_spinner=False, max_entries=32)
@@ -143,8 +151,11 @@ def intro():
 
 def strategy_cards():
     st.subheader("1. Опишите правило")
-    st.caption("Сейчас поддерживаются четыре вида правил. Позиция всегда одна из двух: в акции или в деньгах.")
-    for column, (kind, spec) in zip(st.columns(len(STRATEGIES)), STRATEGIES.items()):
+    st.caption("Пять видов правил, к любому можно добавить тейк-профит и стоп (в процентах или рублях). "
+               "Позиция всегда одна из двух: в акции или в деньгах.")
+    items = list(STRATEGIES.items())
+    cells = [column for _ in range(0, len(items), 3) for column in st.columns(3)]
+    for column, (kind, spec) in zip(cells, items):
         with column.container(border=True, height="stretch"):
             st.markdown(f"**{spec.title}**")
             st.caption(spec.idea)
@@ -171,6 +182,8 @@ def request_block():
         st.error(parsed["message"])
     elif parsed["status"] == "ready":
         st.success("Фраза разобрана. Проверьте параметры ниже: их можно поправить перед запуском.")
+    for note in parsed.get("notes", []):
+        st.info(note)
     if parsed.get("retried"):
         st.caption("Первая попытка модели не прошла сверку с фразой ("
                    + "; ".join(parsed.get("retry_problems", [])) + "), выполнен повторный запрос.")
@@ -197,6 +210,13 @@ def confirmation_card():
                 format_func={"sma": "простая (SMA)", "ema": "экспоненциальная (EMA)"}.get,
                 help="Простая средняя (SMA) одинаково учитывает все дни окна. Экспоненциальная (EMA) "
                      "придаёт больший вес последним дням и быстрее реагирует на разворот.")
+        st.markdown("**Выход раньше сигнала** (необязательно, 0 - не использовать)")
+        columns = st.columns(4)
+        for column, key in zip(columns[:3], ("take_profit_pct", "stop_loss_pct", "stop_price")):
+            column.number_input(EXITS[key][0], 0.0, EXITS[key][2], key=f"e_{key}", step=0.5, format="%g")
+        columns[3].number_input(EXITS["confirm"][0], 1, 10, key="e_confirm", step=1,
+                                help="Сколько закрытий подряд цена должна быть на уровне стопа или ниже. "
+                                     "Внутридневные проколы не считаются: проверяется только цена закрытия.")
         rule = form_rule()
         try:
             validate_rule(rule)
@@ -208,7 +228,9 @@ def confirmation_card():
                    for key in st.session_state.assumed if key in ASSUMED_LABELS or key in spec.params]
         if assumed:
             st.caption("В запросе этого не было, взято по умолчанию: " + "; ".join(assumed) + ".")
-        st.caption("Решение принимается по цене закрытия, сделка - на открытии следующего дня.")
+        st.caption("Решение принимается по цене закрытия, сделка - на открытии следующего дня. Тейк-профит и стоп "
+                   "считаются от цены открытия дня покупки; если цена утром откроется с разрывом, продажа будет "
+                   "по этой цене открытия, а не точно по уровню стопа.")
     return rule
 
 
@@ -311,7 +333,8 @@ def trades_table(run):
     st.dataframe(pd.DataFrame([{
         "Покупка": t["entry_date"], "Цена покупки": round(t["entry_price"], 2),
         "Продажа": t["exit_date"] or "открыта", "Цена продажи": round(t["exit_price"], 2) if t["exit_price"] else None,
-        "Результат, %": round(t["return_pct"], 2)} for t in trades]), hide_index=True)
+        "Результат, %": round(t["return_pct"], 2), "Причина выхода": t.get("reason")} for t in trades]),
+        hide_index=True)
 
 
 def weak_spots(facts):
@@ -446,6 +469,8 @@ def results(fee, slippage, cash, rule):
         return
     st.markdown(f"**{describe(run['rule'])}** Период {facts['first_session']} - {facts['last_session']}, "
                 f"{facts['sessions']} торговых дней.")
+    for warning in facts.get("rule_warnings", []):
+        st.warning(warning)
     metrics_block(facts)
     price, capital, deals = st.tabs(["Цена и сигналы", "Капитал: стратегия и удержание", "Сделки"])
     with price:

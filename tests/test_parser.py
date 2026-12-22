@@ -121,6 +121,48 @@ def test_check_accepts_gold_rules():
             assert parser.verify_rule(case["history"], case["rule"], assumed, TODAY) == [], case["id"]
 
 
+@pytest.mark.parametrize("text, strategy, exits", [
+    ("Лукойл купить на открытии и держать, продать при изменении цены на +2 процента", "buy_hold",
+     {"take_profit_pct": 2.0}),
+    ("Сбер купить и держать, продай по стопу в 200 рублей", "buy_hold", {"stop_price": 200.0, "confirm": 1}),
+    ("Газпром купи и держи, стоп -3% по 2 закрытиям подряд", "buy_hold", {"stop_loss_pct": 3.0, "confirm": 2}),
+    ("Сбер, цена выше SMA 50, стоп-лосс 5%", "price_ma", {"stop_loss_pct": 5.0, "confirm": 1}),
+    ("RSI ниже 30 покупать, выше 70 продавать, Лукойл, тейк-профит 1,5%", "rsi", {"take_profit_pct": 1.5}),
+])
+def test_exit_phrases(text, strategy, exits):
+    result = parse([text], "rules", TODAY)
+    assert result["status"] == "ready", result
+    assert result["rule"]["strategy"] == strategy and result["rule"]["exits"] == exits
+
+
+def test_exit_numbers_do_not_leak_into_strategy_params():
+    result = parse(["Сбер, цена выше SMA 50, стоп 3%, тейк 20%, 2024"], "rules", TODAY)
+    assert result["rule"]["params"]["window"] == 50
+    assert result["rule"]["exits"] == {"take_profit_pct": 20.0, "stop_loss_pct": 3.0, "confirm": 1}
+    result = parse(["Газпром RSI ниже 30 покупать, выше 70 продавать, стоп по цене 150 руб"], "rules", TODAY)
+    assert result["rule"]["params"]["buy_below"] == 30 and result["rule"]["exits"]["stop_price"] == 150.0
+
+
+def test_stop_in_follow_up_keeps_the_named_strategy():
+    result = parse(["Магнит, цена выше EMA 30, 2024", "добавь стоп 3%"], "rules", TODAY)
+    assert result["rule"]["strategy"] == "price_ma" and result["rule"]["exits"]["stop_loss_pct"] == 3.0
+    assert "strategy" not in result["assumed"]
+    only_stop = parse(["ВТБ, стоп 4%"], "rules", TODAY)
+    assert only_stop["rule"]["strategy"] == "buy_hold" and "strategy" in only_stop["assumed"]
+
+
+def test_tomorrow_gets_an_explicit_note():
+    result = parse(["Лукойл покупать завтра на открытии"], "rules", TODAY)
+    assert result["status"] == "ready" and result["rule"]["strategy"] == "buy_hold"
+    assert "на истории" in result["notes"][0]
+
+
+def test_check_catches_model_that_uses_stop_number_as_window():
+    with fake_model(model_answer(ticker="SBER", strategy="price_ma", params={"window": 3})):
+        result = parse(["Сбер, держать выше средней, стоп 3%"], "llm", TODAY)
+    assert result["status"] == "clarify" and result["missing"] == ["check"]
+
+
 def test_model_failure_falls_back_to_rules(monkeypatch):
     monkeypatch.setenv("MOEX_LLM_BASE_URL", "http://127.0.0.1:9")
     with patch.object(parser.llm, "chat_json", side_effect=parser.llm.LLMError("нет сети")):

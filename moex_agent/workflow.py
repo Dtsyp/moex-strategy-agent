@@ -7,7 +7,7 @@ from . import news, report
 from .data import load_bars
 from .engine import Costs, backtest
 from .metrics import summarize
-from .strategies import indicators, signals, validate_rule, warmup
+from .strategies import indicators, signal_details, validate_rule, warmup
 from .verify import verify
 
 log = logging.getLogger(__name__)
@@ -19,8 +19,10 @@ def run(rule, costs=Costs(), with_news=True, refresh=True):
     rule = validate_rule(rule)
     bars, meta = load_bars(rule["ticker"], rule["start"], rule["end"], warmup(rule), refresh)
     first = meta["warmup"]
-    decisions = signals(rule, bars, first)
+    decisions, reasons = signal_details(rule, bars, first)
     strategy = backtest(bars, first, decisions, costs)
+    for trade in strategy["trades"]:
+        trade["reason"] = reasons.get(trade["exit_date"], "сигнал правила") if trade["exit_date"] else "открыта"
     buy_hold = backtest(bars, first, [True] * len(decisions), costs)
     strategy["metrics"], buy_hold["metrics"] = summarize(strategy), summarize(buy_hold)
     facts = report.build(rule, strategy, buy_hold, bars)

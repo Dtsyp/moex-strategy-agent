@@ -76,6 +76,8 @@ def reference_indicators(rule, frame):
                       for part in (change.clip(lower=0), (-change).clip(lower=0))]
         value = 100 - 100 / (1 + gain / loss)
         return [value.where(loss != 0, 100.0).where(gain.notna())]
+    if rule["strategy"] == "buy_hold":
+        return []
     return [frame["high"].rolling(p["entry"]).max().shift(1), frame["low"].rolling(p["exit"]).min().shift(1)]
 
 
@@ -84,6 +86,8 @@ def reference_decisions(rule, frame, lines, first):
     через ffill: вход и выход в один день невозможны, потому что уровни входа выше уровней выхода."""
     p, close = rule["params"], frame["close"]
     window = slice(first - 1, len(frame) - 1)
+    if rule["strategy"] == "buy_hold":
+        return [True] * (len(frame) - first)
     if rule["strategy"] == "price_ma":
         return (close > lines[0]).iloc[window].tolist()
     if rule["strategy"] == "ma_cross":
@@ -96,6 +100,51 @@ def reference_decisions(rule, frame, lines, first):
     state[enter.iloc[window]] = 1.0
     state[leave.iloc[window]] = 0.0
     return state.ffill().fillna(0.0).astype(bool).tolist()
+
+
+def reference_exits(rule, frame, first, base):
+    """Тейк-профит и стоп поверх решений правила, сделка за сделкой: для каждой покупки ищется
+    первый день, когда закрытие дошло до тейка, набралось confirm закрытий подряд у стопа
+    или погас сигнал. Возвращает (решения, причины выходов по дате продажи)."""
+    exits = rule.get("exits") or {}
+    if not exits:
+        return base, {}
+    n = len(base)
+    closes = frame["close"].to_numpy()[first - 1:first - 1 + n]
+    opens = frame["open"].to_numpy()[first:first + n]
+    dates = frame["date"].dt.strftime("%Y-%m-%d").to_numpy()[first:first + n]
+    signal = np.asarray(base, dtype=bool)
+    decisions, reasons = np.zeros(n, dtype=bool), {}
+    k, blocked = 0, False
+    while k < n:
+        if blocked and not signal[k]:
+            blocked = False
+        if not signal[k] or blocked:
+            k += 1
+            continue
+        entry = opens[k]
+        later = closes[k + 1:]
+        take = later >= entry * (1 + exits["take_profit_pct"] / 100) if "take_profit_pct" in exits \
+            else np.zeros(len(later), dtype=bool)
+        levels = [entry * (1 - exits["stop_loss_pct"] / 100)] if "stop_loss_pct" in exits else []
+        levels += [exits["stop_price"]] if "stop_price" in exits else []
+        if levels:
+            below = pd.Series(later <= max(levels), dtype=float)
+            stop = (below.rolling(exits["confirm"]).sum() == exits["confirm"]).to_numpy()
+        else:
+            stop = np.zeros(len(later), dtype=bool)
+        off = ~signal[k + 1:]
+        hits = np.flatnonzero(take | stop | off)
+        if not len(hits):
+            decisions[k:] = True
+            break
+        j = k + 1 + hits[0]
+        decisions[k:j] = True
+        if take[hits[0]] or stop[hits[0]]:
+            reasons[dates[j]] = "тейк-профит" if take[hits[0]] else "стоп"
+            blocked = bool(signal[j])
+        k = j + 1
+    return decisions.tolist(), reasons
 
 
 def reference_backtest(frame, first, decisions, costs):
@@ -200,8 +249,13 @@ def verify(rule, bars, first, decisions, strategy, buy_hold, facts, costs):
            else ["индикатор не совпал с независимым пересчётом на pandas"])
 
     engine_frame_lines = [pd.Series(line, dtype=float) for line in engine_lines]
-    record("сигналы", [] if reference_decisions(rule, frame, engine_frame_lines, first) == decisions
-           else ["решения не совпали с независимым пересчётом по тем же индикаторам"])
+    base = reference_decisions(rule, frame, engine_frame_lines, first)
+    expected, expected_reasons = reference_exits(rule, frame, first, base)
+    signal_problems = [] if expected == decisions else ["решения не совпали с независимым пересчётом по тем же индикаторам"]
+    reasons = {t["exit_date"]: t.get("reason") for t in strategy["trades"] if t.get("reason") in ("тейк-профит", "стоп")}
+    if reasons != expected_reasons:
+        signal_problems.append("причины выходов (тейк-профит, стоп) не совпали с независимым пересчётом")
+    record("сигналы и выходы", signal_problems)
     record("без заглядывания в будущее", check_lookahead(rule, bars, first, decisions))
     record("бэктест стратегии", check_backtest("стратегия", strategy, frame, first, decisions, costs))
     record("бэктест удержания", check_backtest("удержание", buy_hold, frame, first, [True] * len(decisions), costs))
@@ -213,6 +267,10 @@ def verify(rule, bars, first, decisions, strategy, buy_hold, facts, costs):
         fact_problems.append("метрики удержания в отчёте не те, что посчитаны")
     if not _close(facts["difference_pp"], strategy["metrics"]["return_pct"] - buy_hold["metrics"]["return_pct"]):
         fact_problems.append("разница с удержанием посчитана неверно")
+    if "exit_counts" in facts:
+        counted = list(expected_reasons.values())
+        if facts["exit_counts"] != {"stop": counted.count("стоп"), "take_profit": counted.count("тейк-профит")}:
+            fact_problems.append("число выходов по стопу и тейк-профиту в отчёте не совпало с пересчётом")
     record("факты отчёта", fact_problems)
 
     status = "passed" if all(c["ok"] for c in checks) else "failed"

@@ -46,6 +46,7 @@ def facts_for_model(facts):
                      "win_rate_pct": one(s["win_rate_pct"])},
         "buy_hold": {"return_pct": one(b["return_pct"]), "max_drawdown_pct": one(b["max_drawdown_pct"])},
         "comparison": comparison(facts["difference_pp"]),
+        **({"exits_by_stop_and_take_profit": facts["exit_counts"]} if "exit_counts" in facts else {}),
         "weak_spots": [{key: one(value) if isinstance(value, float) else value for key, value in spot.items()}
                        for spot in facts["weak_spots"]],
         "large_moves": [{"date": move["date"], "move_pct": one(move["move_pct"]), "in_market": move["in_market"],
@@ -105,6 +106,10 @@ def template(facts):
         f"В акции стратегия была {pct(s['exposure_pct'])} времени, сделок {s['trades']}"
         + (f", прибыльных {pct(s['win_rate_pct'])}." if s["win_rate_pct"] is not None else "."),
     ]
+    if "exit_counts" in facts:
+        counts = facts["exit_counts"]
+        lines.append(f"По стопу закрыто сделок: {counts['stop']}, по тейк-профиту: {counts['take_profit']}. "
+                     "Остальные закрыты по сигналу правила или ещё открыты.")
     for spot in facts["weak_spots"]:
         if spot["kind"] == "drawdown":
             recovery = f"восстановился к {spot['recovery']}" if spot["recovery"] else "до конца периода не восстановился"

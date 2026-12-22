@@ -2,6 +2,8 @@
 
 from statistics import stdev
 
+from .strategies import number
+
 MOVE_MIN_PCT = 3.0
 MOVE_SIGMAS = 2.5
 MOVES_LIMIT = 6
@@ -64,7 +66,20 @@ def build(rule, strategy, buy_hold, bars):
     if chop := whipsaw(strategy["trades"], strategy["equity"]):
         weak.append(chop)
     moves, threshold = large_moves(bars, strategy["equity"])
+    extra = {}
+    exits = rule.get("exits") or {}
+    if exits:
+        reasons = [t.get("reason") for t in strategy["trades"]]
+        extra["exit_counts"] = {"stop": reasons.count("стоп"), "take_profit": reasons.count("тейк-профит")}
+        if "stop_price" in exits:
+            above = sum(t["entry_price"] <= exits["stop_price"] for t in strategy["trades"])
+            if above:
+                extra["rule_warnings"] = [
+                    f"Стоп по цене {number(exits['stop_price'])} руб. не ниже цены покупки в {above} из "
+                    f"{len(strategy['trades'])} сделок: такие сделки закрываются по стопу почти сразу. "
+                    "Проверьте уровень стопа."]
     return {
+        **extra,
         "rule": rule,
         "first_session": strategy["equity"][0]["date"],
         "last_session": strategy["equity"][-1]["date"],

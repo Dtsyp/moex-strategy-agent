@@ -30,6 +30,28 @@ def test_clarification_then_full_report(app):
     assert any("Автопроверка расчёта пройдена" in block.label for block in app.expander)
 
 
+def test_buy_and_hold_with_stop_and_take_profit(app):
+    app.text_area(key="request").input(
+        "Лукойл купить на открытии и держать, тейк-профит 10%, стоп -5% после 2 закрытий подряд, 2023-2024")
+    click(app, "Разобрать")
+    state = app.session_state
+    assert state.f_strategy == "buy_hold" and state.e_take_profit_pct == 10.0
+    assert state.e_stop_loss_pct == 5.0 and state.e_confirm == 2
+    click(app, "Запустить проверку")
+    assert not app.exception and not app.error
+    assert any("Автопроверка расчёта пройдена" in block.label for block in app.expander)
+    table = app.dataframe[0].value
+    assert "Причина выхода" in table.columns
+    assert any("По стопу закрыто сделок" in block.value for block in app.markdown)
+
+
+def test_tomorrow_shows_history_note(app):
+    app.text_area(key="request").input("Лукойл покупать завтра на открытии")
+    click(app, "Разобрать")
+    assert any("на истории" in block.value for block in app.info)
+    assert app.session_state.f_strategy == "buy_hold"
+
+
 def test_failed_verification_hides_the_report_and_allows_retry(app, monkeypatch):
     failed = {"status": "failed", "warnings": [],
               "checks": [{"name": "бэктест стратегии", "ok": False, "detail": "капитал не совпал"}]}

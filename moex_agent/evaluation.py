@@ -141,7 +141,7 @@ def save(name, summary, rows):
 def main():
     cli = argparse.ArgumentParser(description="Оценка разбора стратегий на golden set и пересказа отчёта")
     cli.add_argument("--mode", choices=["rules", "llm", "hybrid"], default="rules")
-    cli.add_argument("--split", choices=["dev", "test", "fresh", "all"], default="all")
+    cli.add_argument("--split", choices=["dev", "test", "fresh", "exits", "all"], default="all")
     cli.add_argument("--explain", action="store_true", help="оценить пересказ отчёта моделью")
     args = cli.parse_args()
     if args.explain:
