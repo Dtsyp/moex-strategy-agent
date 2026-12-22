@@ -5,7 +5,6 @@ __pycache__/
 .venv*/
 .env
 .streamlit/secrets.toml
-runs/local/
-*.gguf
-/raw/
-/processed/
+/logs/
+/data/news/
+/eval/results/*.json

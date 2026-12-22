@@ -1,83 +1,63 @@
-import json
-import unittest
-from pathlib import Path
+import pytest
 
-from moex_agent.engine import calculate
+from moex_agent.engine import Costs, backtest
+from moex_agent.metrics import drawdown, summarize
 
 
-class EngineTests(unittest.TestCase):
-    def setUp(self):
-        self.case = json.loads((Path(__file__).parent / "fixtures" / "gap.json").read_text())
-        self.bars = self.case["bars"]
-        self.rule = self.case["rule"]
+def bars(opens, closes):
+    return [{"date": f"2024-01-{i + 1:02d}", "open": o, "high": max(o, c), "low": min(o, c), "close": c}
+            for i, (o, c) in enumerate(zip(opens, closes))]
 
-    def run_case(self, **changes):
-        inputs = {k: self.case[k] for k in ("bars", "rule", "cash", "fee", "slippage")}
-        return calculate(**(inputs | changes))
 
-    def test_hand_computed_gap_across_weekend(self):
-        result = self.run_case()
-        strategy, hold = result["strategy"], result["buy_hold"]
-        for name, leg in result.items():
-            self.assertEqual([p["equity"] for p in leg["equity"]],
-                             self.case["expected"][name + "_equity"])
-        self.assertEqual([(f["signal_date"], f["fill_date"], f["side"], f["price"], f["qty"])
-                          for f in strategy["fills"]],
-                         [("2024-02-02", "2024-02-05", "buy", 125, 8),
-                          ("2024-02-05", "2024-02-06", "sell", 100, 8)])
-        self.assertEqual((strategy["closed_trades"], strategy["open_qty"]), (1, 0))
-        self.assertEqual((strategy["return_pct"], strategy["max_drawdown_pct"]), (-20, 24))
-        self.assertEqual((strategy["peak_date"], strategy["trough_date"], strategy["recovery_date"]),
-                         ("initial", "2024-02-05", None))
-        self.assertEqual((hold["closed_trades"], hold["open_qty"], hold["return_pct"]), (0, 10, 3))
-        self.assertAlmostEqual(hold["annualized_return_pct"], (1.03 ** (365.25 / 5) - 1) * 100)
-        self.assertAlmostEqual(hold["max_drawdown_pct"], (1 - 950 / 1100) * 100)
-        self.assertIsNone(hold["fills"][0]["signal_date"])
+FREE = Costs(cash=100.0, fee=0.0, slippage=0.0)
 
-    def test_costs_at_same_open_on_both_sides(self):
-        self.bars[3]["open"] = self.bars[4]["open"] = 100
-        f, s = 0.01, 0.02
-        leg = self.run_case(fee=f, slippage=s)["strategy"]
-        self.assertEqual([(t["side"], t["price"]) for t in leg["fills"]],
-                         [("buy", 102), ("sell", 98)])
-        for trade in leg["fills"]:
-            self.assertAlmostEqual(trade["commission"], trade["qty"] * trade["price"] * f)
-        self.assertAlmostEqual(leg["equity"][-1]["cash"] / 1000, (1-f)*(1-s)/((1+s)*(1+f)))
 
-    def test_equality_while_holding_exits_on_next_open(self):
-        closes = [0.1, 0.2, 0.3, 0.3, 0.4]
-        for bar, close in zip(self.bars, closes):
-            bar["close"] = close
-        result = self.run_case()["strategy"]
-        self.assertEqual([(t["side"], t["fill_date"]) for t in result["fills"]],
-                         [("buy", "2024-02-02"), ("sell", "2024-02-06")])
+def test_trade_executes_on_next_open():
+    series = bars([10, 11, 13, 9], [11, 12, 9, 10])
+    # Решение после закрытия первой свечи (прогрев) действует со второй сессии.
+    result = backtest(series, 1, [True, False, False], FREE)
+    assert [f["side"] for f in result["fills"]] == ["buy", "sell"]
+    assert result["fills"][0] == {"date": "2024-01-02", "side": "buy", "price": 11, "qty": 100 / 11, "fee": 0.0}
+    assert result["fills"][1]["date"] == "2024-01-03"
+    assert [round(p["equity"], 6) for p in result["equity"]] == [round(100 / 11 * 12, 6), round(100 / 11 * 13, 6),
+                                                               round(100 / 11 * 13, 6)]
+    assert result["trades"][0]["return_pct"] == pytest.approx(100 * (13 / 11 - 1))
 
-    def test_open_position_is_marked_without_terminal_sale(self):
-        self.rule["to"] = "2024-02-05"
-        leg = self.run_case()["strategy"]
-        self.assertEqual(len(leg["fills"]), 1)
-        self.assertEqual((leg["closed_trades"], leg["open_qty"], leg["equity"][-1]["equity"]),
-                         (0, 8, 760))
 
-    def test_first_session_starts_in_cash_and_zero_horizon_is_undefined(self):
-        self.rule["to"] = self.rule["from"]
-        leg = self.run_case()["strategy"]
-        self.assertEqual(leg["fills"], [])
-        self.assertIsNone(leg["annualized_return_pct"])
-        self.assertEqual((leg["peak_date"], leg["trough_date"], leg["recovery_date"]),
-                         (None, None, None))
+def test_costs_reduce_result():
+    series = bars([100, 100, 100], [100, 100, 100])
+    result = backtest(series, 0, [True, True, False], Costs(cash=1000.0, fee=0.001, slippage=0.01))
+    buy_price, sell_price = 101.0, 99.0
+    qty = 1000 / (buy_price * 1.001)
+    assert result["fills"][0]["qty"] == pytest.approx(qty)
+    assert result["equity"][-1]["equity"] == pytest.approx(qty * sell_price * 0.999)
 
-    def test_first_recovery_after_deepest_trough(self):
-        self.bars[1]["close"] = 70
-        self.bars[2]["close"] = 100
-        leg = self.run_case()["buy_hold"]
-        self.assertEqual((leg["peak_date"], leg["trough_date"], leg["recovery_date"]),
-                         ("initial", "2024-02-01", "2024-02-02"))
 
-    def test_reject_short_warmup_and_bad_input(self):
-        for args in [{"bars": self.bars[1:]}, {"bars": self.bars[::-1]}, {"fee": -0.001},
-                     {"slippage": 1}, {"cash": "NaN"}, {"cash": 0},
-                     {"rule": self.rule | {"window": True}},
-                     {"bars": [self.bars[0] | {"secid": "GAZP"}, *self.bars[1:]]}]:
-            with self.subTest(args=args), self.assertRaises(ValueError):
-                self.run_case(**args)
+def test_open_trade_is_marked_to_market():
+    result = backtest(bars([10, 10], [10, 15]), 0, [True, True], FREE)
+    assert result["trades"] == [{"entry_date": "2024-01-01", "entry_price": 10, "cost": 100.0,
+                                 "exit_date": None, "exit_price": None, "return_pct": pytest.approx(50.0)}]
+
+
+def test_decisions_must_match_period():
+    with pytest.raises(ValueError):
+        backtest(bars([1, 1], [1, 1]), 0, [True], FREE)
+
+
+def test_drawdown_dates_and_recovery():
+    equity = [{"date": d, "equity": v} for d, v in
+              [("a", 110), ("b", 120), ("c", 90), ("d", 100), ("e", 125)]]
+    result = drawdown(equity, 100)
+    assert result == {"max_drawdown_pct": pytest.approx(25.0), "peak_date": "b",
+                      "trough_date": "c", "recovery_date": "e"}
+
+
+def test_summary_metrics():
+    series = bars([10] * 6, [10, 11, 12, 11, 13, 14])
+    result = backtest(series, 0, [True, True, True, False, True, True], FREE)
+    stats = summarize(result)
+    assert stats["trades"] == 2
+    assert stats["win_rate_pct"] == 0.0  # сделка 10 -> 10 по открытию, вторая ещё открыта
+    assert stats["exposure_pct"] == pytest.approx(100 * 5 / 6)
+    assert stats["cagr_pct"] is None  # период короче полугода не экстраполируем
+    assert stats["max_drawdown_pct"] > 0

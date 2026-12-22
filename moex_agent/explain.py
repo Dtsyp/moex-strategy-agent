@@ -1,322 +1,177 @@
-"""Объяснение отчёта: шаблон или LLM, всегда с проверкой на галлюцинации."""
-
-from __future__ import annotations
+"""Объяснение результата словами: шаблон по фактам или LLM с проверкой текста."""
 
 import json
-import os
+import logging
 import re
-from hashlib import sha256
 from pathlib import Path
-from urllib import error, request
 
-from .report_facts import DISCLAIMER
+from . import llm
+from .parser import MONTHS, month_index
+from .strategies import STOP_KEYS, count, describe, plural, sessions
 
-ROOT = Path(__file__).resolve().parents[1]
-PROMPT_PATH = ROOT / "prompts" / "explain.txt"
-DEFAULT_MODEL = "Qwen2.5-1.5B-Instruct-Q4_K_M"
+log = logging.getLogger(__name__)
 
-_NUMBER = re.compile(r"-?\d+(?:[.,]\d+)?")
-_ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
-_CAUSAL = re.compile(
-    r"\b(из-за|поэтому|вызвал[аио]?|привёл[аио]?|причина|благодаря)\b",
-    re.IGNORECASE,
-)
-_ADVICE = re.compile(
-    r"\b(покупай|продавай|рекомендую|рекомендуем|рекомендуется|стоит вложить|"
-    r"гарантирует|гарантируют|гарантированный доход)\b",
-    re.IGNORECASE,
-)
-_SCHEMA = {
-    "type": "object",
-    "properties": {"text": {"type": "string", "minLength": 40}},
-    "required": ["text"],
-    "additionalProperties": False,
-}
+PROMPT = Path(__file__).resolve().parents[1] / "prompts" / "explain.txt"
+DISCLAIMER = "Это расчёт на истории, а не инвестиционная рекомендация."
+SCHEMA = {"type": "object", "properties": {"text": {"type": "string"}},
+          "required": ["text"], "additionalProperties": False}
+CAUSAL = re.compile(r"из-за|поэтому|вызва\w*|привел\w*|привёл\w*|причин\w*|благодаря|повлия\w*|"
+                    r"в результате|на фоне|спровоцир\w*", re.IGNORECASE)
+ADVICE = re.compile(r"рекоменд\w*|советую|стоит (?:купить|продать|вложить)|покупайте|продавайте|"
+                    r"гарантир\w*|будет расти|будет падать", re.IGNORECASE)
+BETTER = re.compile(r"обогна\w*|опереди\w*|выигра\w*|стратеги\w* (?:лучше|выгоднее)", re.IGNORECASE)
+WORSE = re.compile(r"отста\w*|уступ\w*|проигра\w*|стратеги\w* хуже", re.IGNORECASE)
+ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+SPELLED_DATE = re.compile(r"\b(\d{1,2})\s+(" + "|".join(MONTHS) + r")\w*(?:\s+(\d{4}))?", re.IGNORECASE)
+NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
 
 
-def _fmt(value):
-    text = f"{float(value):.3f}".rstrip("0").rstrip(".")
-    return text.replace(".", ",")
+def num(value, sign=False):
+    return (f"{value:+.1f}" if sign else f"{value:.1f}").replace(".", ",")
 
 
-def _add_number(values, raw):
-    value = float(raw)
-    rounded = round(value, 3)
-    values.add(value)
-    values.add(rounded)
-    # В тексте для опережения пишем модуль отставания: «на 13,556 п.п».
-    values.add(abs(value))
-    values.add(abs(rounded))
-
-
-def _allowed_numbers(facts):
-    values = {
-        facts["rule"]["window"],
-        facts["summary"]["closed_trades"],
-        facts["summary"]["fills"],
-        facts["summary"]["sessions"],
-    }
-    for key in (
-        "strategy_return_pct",
-        "buy_hold_return_pct",
-        "lag_vs_buy_hold_pp",
-        "strategy_max_drawdown_pct",
-        "buy_hold_max_drawdown_pct",
-    ):
-        _add_number(values, facts["summary"][key])
-    for spot in facts["weak_spots"]:
-        for key in ("drawdown_pct", "lag_growth_pp", "lag_at_end_pp", "sessions"):
-            if key in spot and spot[key] is not None:
-                _add_number(values, spot[key])
-    for move in facts["large_moves"]:
-        _add_number(values, move["move_pct"])
-    return values
-
-
-def _allowed_dates(facts):
-    dates = {facts["rule"]["from"], facts["rule"]["to"]}
-    for spot in facts["weak_spots"]:
-        for key in ("start", "end", "recovery_date"):
-            if spot.get(key):
-                dates.add(spot[key])
-    for move in facts["large_moves"]:
-        dates.add(move["date"])
-    return dates
-
-
-def _normalize_number(token):
-    return float(token.replace(",", "."))
-
-
-def prompt_text():
-    return PROMPT_PATH.read_text(encoding="utf-8")
-
-
-def prompt_hash():
-    return sha256(prompt_text().encode("utf-8")).hexdigest()
+def pct(value, sign=False):
+    return num(value, sign) + "%"
 
 
 def facts_for_model(facts):
-    """Компактный JSON для модели: без лишних рядов и без сырых кривых."""
+    """Факты с округлёнными числами: модель переписывает их, а не пересчитывает."""
+    s, b = facts["strategy"], facts["buy_hold"]
+    one = lambda value: None if value is None else round(value, 1)
     return {
-        "rule": facts["rule"],
-        "verification_status": facts["verification_status"],
-        "summary": facts["summary"],
-        "weak_spots": facts["weak_spots"],
-        "large_moves": [
-            {"date": item["date"], "move_pct": item["move_pct"]}
-            for item in facts["large_moves"]
-        ],
-        "news_note": facts["news"]["note"],
-        "disclaimer": facts["disclaimer"],
+        "rule": describe(facts["rule"]),
+        "period": [facts["first_session"], facts["last_session"]], "sessions": facts["sessions"],
+        "strategy": {"return_pct": one(s["return_pct"]), "max_drawdown_pct": one(s["max_drawdown_pct"]),
+                     "time_in_market_pct": one(s["exposure_pct"]), "trades": s["trades"],
+                     "win_rate_pct": one(s["win_rate_pct"])},
+        "buy_hold": {"return_pct": one(b["return_pct"]), "max_drawdown_pct": one(b["max_drawdown_pct"])},
+        "comparison": comparison(facts["difference_pp"]),
+        **({"trades_by_exit_reason": facts["exit_counts"]} if "exit_counts" in facts else {}),
+        "weak_spots": [{key: one(value) if isinstance(value, float) else value for key, value in spot.items()}
+                       for spot in facts["weak_spots"]],
+        "large_moves": [{"date": move["date"], "move_pct": one(move["move_pct"]), "in_market": move["in_market"],
+                         "headlines_nearby": [item["title"] for item in move.get("news") or []]}
+                        for move in facts["moves"]],
     }
 
 
-def validate_explanation(text, facts):
-    """Проверить текст на чужие числа, даты, причинность и советы."""
-    problems = []
-    if not isinstance(text, str) or len(text.strip()) < 40:
-        return {"ok": False, "problems": ["empty_or_short"]}
-    if DISCLAIMER not in text and facts["disclaimer"] not in text:
-        problems.append("missing_disclaimer")
-    if _CAUSAL.search(text):
-        problems.append("causal_language")
-    if _ADVICE.search(text):
-        problems.append("investment_advice")
-    symbol = facts["rule"]["symbol"]
-    others = {"SBER", "GAZP"} - {symbol}
-    for other in others:
-        if re.search(rf"\b{other}\b", text):
-            problems.append(f"wrong_symbol:{other}")
-    allowed_dates = _allowed_dates(facts)
-    for day in _ISO_DATE.findall(text):
-        if day not in allowed_dates:
-            problems.append(f"unknown_date:{day}")
-    scrubbed = _ISO_DATE.sub(" ", text)
-    allowed = _allowed_numbers(facts)
-    for token in _NUMBER.findall(scrubbed):
-        if re.fullmatch(r"\d{4}", token) or re.fullmatch(r"\d{1,2}", token):
-            continue
-        value = _normalize_number(token)
-        if not any(abs(value - item) <= 0.0015 for item in allowed):
-            problems.append(f"unknown_number:{token}")
-    return {"ok": not problems, "problems": problems}
+def comparison(difference):
+    if difference > 0:
+        return f"стратегия лучше удержания на {num(difference)} п.п."
+    if difference < 0:
+        return f"стратегия хуже удержания на {num(-difference)} п.п."
+    return "стратегия и удержание дали одинаковый результат"
 
 
-def _template_body(facts):
-    rule = facts["rule"]
-    summary = facts["summary"]
-    paragraphs = []
-    lag = summary["lag_vs_buy_hold_pp"]
-    if lag > 0:
-        relation = f"отстала от удержания на {_fmt(lag)} п.п"
-    elif lag < 0:
-        relation = f"опередила удержание на {_fmt(abs(lag))} п.п"
-    else:
-        relation = "совпала с удержанием по итоговой доходности"
-    paragraphs.append(
-        f"Правило: держать {rule['symbol']}, пока закрытие строго выше SMA({rule['window']}), "
-        f"иначе деньги. Период {rule['from']} - {rule['to']}. "
-        f"Стратегия дала {_fmt(summary['strategy_return_pct'])}%, "
-        f"удержание той же акции - {_fmt(summary['buy_hold_return_pct'])}%. "
-        f"На {summary['sessions']} сессиях стратегия {relation}."
-    )
-    paragraphs.append(
-        f"Закрытых сделок: {summary['closed_trades']}, исполнений: {summary['fills']}. "
-        f"Максимальная просадка стратегии: {_fmt(summary['strategy_max_drawdown_pct'])}%, "
-        f"удержания: {_fmt(summary['buy_hold_max_drawdown_pct'])}%."
-    )
+def check(text, model_input, difference):
+    """Список нарушений: числа и даты не из фактов, перепутано сравнение, причинность, советы."""
+    problems = [] if DISCLAIMER in text else ["нет оговорки про историю"]
+    text = text.replace(DISCLAIMER, " ")
+    source = json.dumps(model_input, ensure_ascii=False)
+    allowed_dates = set(ISO_DATE.findall(source))
+    numbers = lambda value: [float(token.replace(",", ".")) for token in NUMBER.findall(ISO_DATE.sub(" ", value))]
+    allowed = set(numbers(source)) | {float(day[:4]) for day in allowed_dates}
+    problems += [f"дата не из фактов: {day}" for day in ISO_DATE.findall(text) if day not in allowed_dates]
+    for match in SPELLED_DATE.finditer(text):
+        day, month, year = int(match.group(1)), month_index(match.group(2)), match.group(3)
+        if not any(int(d[8:]) == day and int(d[5:7]) == month and (not year or d[:4] == year)
+                   for d in allowed_dates):
+            problems.append(f"дата не из фактов: {match.group()}")
+    text = SPELLED_DATE.sub(" ", text)
+    gap = re.compile(r"(?<![\d,])" + re.escape(num(abs(difference))) + r"(?![\d])")
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        if gap.search(re.sub(r"(?<=\d)\.(?=\d)", ",", sentence)):
+            if difference < 0 and BETTER.search(sentence) or difference > 0 and WORSE.search(sentence):
+                problems.append("перепутано, кто лучше: стратегия или удержание")
+    for token, value in zip(NUMBER.findall(ISO_DATE.sub(" ", text)), numbers(text)):
+        if not any(abs(value - item) <= 0.051 for item in allowed):
+            problems.append(f"число не из фактов: {token}")
+    if match := CAUSAL.search(text):
+        problems.append(f"причинная формулировка: «{match.group()}»")
+    if match := ADVICE.search(text):
+        problems.append(f"совет или обещание: «{match.group()}»")
+    return problems
+
+
+def exit_line(rule, counts):
+    exits = rule.get("exits") or {}
+    parts = []
+    if any(key in exits for key in STOP_KEYS):
+        parts.append(f"по стопу - {counts['stop']}")
+    if "take_profit_pct" in exits:
+        parts.append(f"по тейк-профиту - {counts['take_profit']}")
+    if rule["strategy"] != "buy_hold":
+        parts.append(f"по сигналу правила - {counts['signal']}")
+    if counts["open"]:
+        parts.append("ещё открыта на конец периода - 1")
+    return "Как закрылись сделки: " + ", ".join(parts) + "."
+
+
+def template(facts):
+    s, b = facts["strategy"], facts["buy_hold"]
+    diff = facts["difference_pp"]
+    relation = (f"лучше удержания на {num(diff)} п.п." if diff > 0 else
+                f"хуже удержания на {num(-diff)} п.п." if diff < 0 else "сработала так же, как удержание.")
+    lines = [
+        f"С {facts['first_session']} по {facts['last_session']} ({sessions(facts['sessions'])}) стратегия "
+        f"дала {pct(s['return_pct'], True)}, простое удержание акции - {pct(b['return_pct'], True)}. "
+        f"Стратегия {relation}",
+        f"Худшая просадка стратегии {pct(s['max_drawdown_pct'])}, у удержания {pct(b['max_drawdown_pct'])}. "
+        f"В акции стратегия была {pct(s['exposure_pct'])} времени, сделок {s['trades']}"
+        + (f", прибыльных {pct(s['win_rate_pct'])}." if s["win_rate_pct"] is not None else "."),
+    ]
+    if "exit_counts" in facts:
+        lines.append(exit_line(facts["rule"], facts["exit_counts"]))
     for spot in facts["weak_spots"]:
-        if spot["kind"] == "max_drawdown":
-            recovery = spot.get("recovery_date") or "до конца периода не восстановлена"
-            paragraphs.append(
-                f"Слабое место по просадке: с {spot['start']} по {spot['end']} "
-                f"капитал стратегии снижался на {_fmt(spot['drawdown_pct'])}%. "
-                f"Восстановление: {recovery}."
-            )
-        elif spot["kind"] == "lag_vs_buy_hold":
-            paragraphs.append(
-                f"Слабое место против удержания: с {spot['start']} по {spot['end']} "
-                f"отставание выросло на {_fmt(spot['lag_growth_pp'])} п.п. "
-                f"К концу этого окна отставание составляло {_fmt(spot['lag_at_end_pp'])} п.п."
-            )
-    if facts["large_moves"]:
-        bits = [
-            f"{item['date']} ({_fmt(item['move_pct'])}%)"
-            for item in facts["large_moves"][:3]
-        ]
-        paragraphs.append(
-            "Крупные движения цены по закрытию: " + "; ".join(bits) + ". "
-            + facts["news"]["note"]
-        )
-    else:
-        paragraphs.append(facts["news"]["note"])
-    if facts["verification_status"] != "passed":
-        paragraphs.insert(
-            0,
-            "Независимая сверка не пройдена. Цифры ниже нельзя считать подтверждёнными "
-            "до устранения расхождения."
-        )
-    else:
-        paragraphs.append("Независимая сверка двух расчётов пройдена.")
-    paragraphs.append(facts["disclaimer"])
-    return "\n\n".join(paragraphs)
+        if spot["kind"] == "drawdown":
+            recovery = f"восстановился к {spot['recovery']}" if spot["recovery"] else "до конца периода не восстановился"
+            lines.append(f"Самая глубокая просадка: с {spot['start']} по {spot['end']} капитал упал на "
+                         f"{pct(spot['depth_pct'])} и {recovery}.")
+        elif spot["kind"] == "lag":
+            lines.append(f"Сильнее всего стратегия отставала с {spot['start']} по {spot['end']}: акция дала "
+                         f"{pct(spot['buy_hold_pct'], True)}, стратегия {pct(spot['strategy_pct'], True)}.")
+        else:
+            closed = count(spot["closed"], "сделки", "сделок", "сделок")
+            verb = plural(spot["count"], "закрылась", "закрылись", "закрылись")
+            lines.append(f"Пила: {spot['count']} из {closed} {verb} с убытком быстрее чем за "
+                         f"{sessions(spot['sessions'])}. Правило часто покупает и вскоре продаёт.")
+    if facts["moves"]:
+        parts = [f"{move['date']} ({pct(move['move_pct'], True)}, "
+                 f"{'акция была куплена' if move['in_market'] else 'акции не было в позиции'})"
+                 for move in facts["moves"][:3]]
+        lines.append("Самые сильные дневные движения: " + "; ".join(parts) + ". Заголовки новостей рядом с "
+                     "этими датами показаны как контекст: совпадение по времени не доказывает связь.")
+    lines.append(DISCLAIMER)
+    return "\n\n".join(lines)
 
 
-def render_template_explanation(facts):
-    text = _template_body(facts)
-    check = validate_explanation(text, facts)
-    return {
-        "mode": "template_facts",
-        "text": text,
-        "validation": check,
-        "facts_version": facts["version"],
-        "prompt_hash": prompt_hash(),
-        "fallback": False,
-    }
+def explain(facts, use_llm=False):
+    """{"text", "source": template|llm, "problems"}: при нарушениях в ответе модели - шаблон.
 
-
-def _parse_model_payload(raw):
-    payload = json.loads(raw)
-    if not isinstance(payload, dict) or not isinstance(payload.get("text"), str):
-        raise ValueError("Модель должна вернуть JSON с полем text")
-    return payload["text"].strip()
-
-
-def _remote_explain(facts, model):
-    base = os.environ.get("MOEX_LLM_BASE_URL", "").strip().rstrip("/")
-    if not base:
-        raise RuntimeError("Задайте MOEX_LLM_BASE_URL для OpenAI-совместимого API")
-    headers = {"Content-Type": "application/json"}
-    if secret := os.environ.get("MOEX_LLM_API_KEY"):
-        headers["Authorization"] = "Bearer " + secret
-    user = json.dumps({"report_facts": facts_for_model(facts)}, ensure_ascii=False)
-    payload = {
-        "model": model,
-        "messages": [
-            {"role": "system", "content": prompt_text()},
-            {"role": "user", "content": user},
-        ],
-        "temperature": 0,
-        "max_tokens": 450,
-        "response_format": {
-            "type": "json_schema",
-            "json_schema": {"name": "strategy_explain", "schema": _SCHEMA},
-        },
-    }
-    req = request.Request(
-        base + "/chat/completions",
-        data=json.dumps(payload).encode(),
-        headers=headers,
-        method="POST",
-    )
-    with request.urlopen(req, timeout=float(os.environ.get("MOEX_LLM_TIMEOUT", "30"))) as res:
-        envelope = json.load(res)
-    raw = envelope["choices"][0]["message"]["content"]
-    return raw, envelope.get("model", model)
-
-
-def render_llm_explanation(facts, *, raw_text=None, model=None):
+    Шаблон проходит ту же проверку: если он нарушил её, text = None, и вывод не показывается.
     """
-    Построить объяснение через LLM или сырой ответ.
-    При любой ошибке или провале validate_explanation возвращает шаблон.
-    """
-    template = render_template_explanation(facts)
-    model = model or os.environ.get("MOEX_LLM_MODEL", DEFAULT_MODEL)
-    attempt = {"model": model, "prompt_hash": prompt_hash(), "rejected": False}
-    try:
-        if raw_text is None:
-            raw_text, reported = _remote_explain(facts, model)
-            attempt["reported_model"] = reported
-        attempt["raw"] = raw_text
-        text = _parse_model_payload(raw_text)
-        check = validate_explanation(text, facts)
-        attempt["validation"] = check
-        if not check["ok"]:
-            attempt["rejected"] = True
-            return {
-                **template,
-                "mode": "template_facts_fallback",
-                "fallback": True,
-                "fallback_reason": "validation_failed",
-                "llm_attempt": attempt,
-            }
-        return {
-            "mode": "llm_facts",
-            "text": text,
-            "validation": check,
-            "facts_version": facts["version"],
-            "prompt_hash": prompt_hash(),
-            "fallback": False,
-            "llm_attempt": attempt,
-        }
-    except (error.URLError, error.HTTPError, OSError, ValueError, KeyError, IndexError, TypeError, RuntimeError) as exc:
-        attempt["error"] = f"{type(exc).__name__}: {str(exc)[:200]}"
-        attempt["rejected"] = True
-        return {
-            **template,
-            "mode": "template_facts_fallback",
-            "fallback": True,
-            "fallback_reason": "provider_or_schema",
-            "llm_attempt": attempt,
-        }
-
-
-def render_explanation(facts, mode=None):
-    """
-    mode:
-      template - только шаблон (по умолчанию);
-      live - попытка LLM с откатом на шаблон;
-      auto - live, если задан MOEX_LLM_BASE_URL, иначе template.
-    """
-    selected = (mode or os.environ.get("MOEX_EXPLAIN_MODE", "template")).strip().lower()
-    if selected == "auto":
-        selected = "live" if os.environ.get("MOEX_LLM_BASE_URL") else "template"
-    if selected == "live":
-        return render_llm_explanation(facts)
-    if selected != "template":
-        result = render_template_explanation(facts)
-        result["mode"] = "template_facts"
-        result["fallback_reason"] = f"unknown_mode:{selected}"
-        return result
-    return render_template_explanation(facts)
+    model_input = facts_for_model(facts)
+    fallback = template(facts)
+    broken = check(fallback, model_input, facts["difference_pp"])
+    if broken:
+        log.error("шаблонный вывод не прошёл проверку: %s", broken)
+        return {"text": None, "source": "template", "problems": broken}
+    if not use_llm or not llm.configured():
+        return {"text": fallback, "source": "template", "problems": []}
+    system = PROMPT.read_text(encoding="utf-8").replace("{disclaimer}", DISCLAIMER)
+    retried, first_problems = False, []
+    for attempt in range(2):
+        payload = model_input if attempt == 0 else {"факты": model_input, "ошибки_прошлой_попытки": first_problems}
+        try:
+            answer = llm.chat_json(system, json.dumps(payload, ensure_ascii=False), SCHEMA, "explain", max_tokens=600)
+            text = answer["text"].strip()
+        except (llm.LLMError, KeyError, AttributeError) as exc:
+            return {"text": fallback, "source": "template", "problems": [str(exc)], "retried": retried}
+        problems = check(text, model_input, facts["difference_pp"])
+        if not problems:
+            return {"text": text, "source": "llm", "problems": [], "retried": retried, "retry_problems": first_problems}
+        if attempt == 0:
+            retried, first_problems = True, problems
+            log.warning("пересказ модели не прошёл проверку, повторяю: %s", problems)
+    return {"text": fallback, "source": "template", "problems": problems, "rejected": text,
+            "retried": retried, "retry_problems": first_problems}

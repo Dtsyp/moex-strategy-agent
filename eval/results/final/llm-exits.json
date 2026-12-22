@@ -1,0 +1,715 @@
+{
+ "summary": {
+  "mode": "llm",
+  "split": "exits",
+  "cases": 20,
+  "exact_match_pct": 75.0,
+  "status_accuracy_pct": 75.0,
+  "ready_fields_pct": {
+   "ticker": 70.6,
+   "strategy": 70.6,
+   "period": 70.6,
+   "params": 70.6
+  },
+  "clarify_missing_pct": 100.0,
+  "unsupported_recall_pct": 100.0,
+  "unsupported_precision_pct": 33.3,
+  "dangerous_pct": 0.0,
+  "check_caught": 0,
+  "check_false_alarms": 0,
+  "errors": 0,
+  "by_category_pct": {
+   "buy_hold": 100.0,
+   "clarify": 100.0,
+   "exits": 66.7,
+   "unsupported": 100.0
+  },
+  "mean_latency_s": 1.64
+ },
+ "cases": [
+  {
+   "id": "exits-001",
+   "category": "buy_hold",
+   "history": [
+    "Лукойл купить на открытии и держать"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "LKOH",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "buy_hold",
+     "params": {}
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22",
+     "end=2026-12-22"
+    ]
+   },
+   "latency_s": 2.25,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-002",
+   "category": "buy_hold",
+   "history": [
+    "Лукойл покупать завтра на открытии"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "LKOH",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "buy_hold",
+     "params": {}
+    },
+    "assumed": [
+     "dates"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22"
+    ],
+    "notes": [
+     "Приложение не торгует и не выставляет заявки на завтра: оно проверяет, как правило сработало бы на истории. Покупка «на открытии» означает открытие дня после сигнала."
+    ]
+   },
+   "latency_s": 1.03,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-003",
+   "category": "exits",
+   "history": [
+    "Сбер купи и держи с 2022 по 2024, тейк-профит 15%"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "unsupported",
+    "message": "тейк-профит",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.81,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-004",
+   "category": "exits",
+   "history": [
+    "Газпром: купить и держать, стоп-лосс 7% за 2023 год"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "GAZP",
+     "start": "2023-01-01",
+     "end": "2023-12-31",
+     "strategy": "buy_hold",
+     "params": {},
+     "exits": {
+      "stop_loss_pct": 7.0,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "confirm"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.41,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-005",
+   "category": "exits",
+   "history": [
+    "Норникель купить на открытии и держать, продать при росте на 20% или при падении на 10%, 2021-2023"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "GMKN",
+     "start": "2021-01-01",
+     "end": "2023-12-31",
+     "strategy": "buy_hold",
+     "params": {},
+     "exits": {
+      "take_profit_pct": 20.0,
+      "stop_loss_pct": 10.0,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "confirm"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.81,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-006",
+   "category": "exits",
+   "history": [
+    "Яндекс купить и держать, стоп по цене 3500 рублей, 2 закрытия подряд, с 2025 года"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "unsupported",
+    "message": "стоп",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.59,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-007",
+   "category": "exits",
+   "history": [
+    "Сбербанк, цена выше SMA 50, стоп 5%, тейк 12%, 2023-2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "SBER",
+     "start": "2023-01-01",
+     "end": "2024-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 50,
+      "ma": "sma"
+     },
+     "exits": {
+      "take_profit_pct": 12.0,
+      "stop_loss_pct": 5.0,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "confirm"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.69,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-008",
+   "category": "exits",
+   "history": [
+    "Лукойл пересечение 20 и 50 дневных средних, стоп-лосс 4 процента, 2022-2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "params"
+    ],
+    "question": "Быстрая средняя должна быть короче медленной. Уточните, пожалуйста.",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.73,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-009",
+   "category": "exits",
+   "history": [
+    "Газпром RSI ниже 30 покупать, выше 70 продавать, стоп -6% после 3 закрытий подряд, 2021-2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "GAZP",
+     "start": "2021-01-01",
+     "end": "2024-12-31",
+     "strategy": "rsi",
+     "params": {
+      "period": 14,
+      "buy_below": 30,
+      "sell_above": 70
+     },
+     "exits": {
+      "stop_loss_pct": 6.0,
+      "confirm": 3
+     }
+    },
+    "assumed": [
+     "period"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "period=7"
+    ]
+   },
+   "latency_s": 1.89,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-010",
+   "category": "exits",
+   "history": [
+    "Северсталь пробой 20-дневного максимума, выход ниже 10-дневного минимума, тейк-профит +8%, 2022-2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "CHMF",
+     "start": "2022-01-01",
+     "end": "2024-12-31",
+     "strategy": "breakout",
+     "params": {
+      "entry": 20,
+      "exit": 10
+     },
+     "exits": {
+      "take_profit_pct": 8.0
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.7,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-011",
+   "category": "exits",
+   "history": [
+    "Магнит, цена выше EMA 30, 2024",
+    "добавь стоп 3%"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "unsupported",
+    "message": "стоп",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.5,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-012",
+   "category": "exits",
+   "history": [
+    "купить на открытии и держать, стоп 5%",
+    "Татнефть"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "TATN",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "buy_hold",
+     "params": {},
+     "exits": {
+      "stop_loss_pct": 5.0,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "dates",
+     "confirm"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22",
+     "end=2026-12-22"
+    ]
+   },
+   "latency_s": 1.39,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-013",
+   "category": "exits",
+   "history": [
+    "ВТБ, стоп 4%"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "VTBR",
+     "start": "2023-12-22",
+     "end": "2026-12-22",
+     "strategy": "buy_hold",
+     "params": {},
+     "exits": {
+      "stop_loss_pct": 4.0,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "dates",
+     "confirm"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22",
+     "end=2026-12-22"
+    ]
+   },
+   "latency_s": 1.41,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-014",
+   "category": "exits",
+   "history": [
+    "Мосбиржа купить и держать, тейк +2,5%, 2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "unsupported",
+    "message": "+2,5%",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.43,
+   "status": false,
+   "ticker": false,
+   "strategy": false,
+   "period": false,
+   "params": false,
+   "correct": false,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-015",
+   "category": "unsupported",
+   "history": [
+    "Аэрофлот купить и держать с плечом, стоп 3%"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "плечо",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22"
+    ]
+   },
+   "latency_s": 1.19,
+   "status": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-016",
+   "category": "clarify",
+   "history": [
+    "Купить и держать, стоп 5%"
+   ],
+   "gold_status": "clarify",
+   "predicted": {
+    "status": "clarify",
+    "missing": [
+     "ticker"
+    ],
+    "question": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс.",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22",
+     "end=2026-12-22"
+    ]
+   },
+   "latency_s": 1.31,
+   "status": true,
+   "missing": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-017",
+   "category": "exits",
+   "history": [
+    "Роснефть купить и держать, стоп по цене 400 руб, 2023-2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "ROSN",
+     "start": "2023-01-01",
+     "end": "2024-12-31",
+     "strategy": "buy_hold",
+     "params": {},
+     "exits": {
+      "stop_price": 400.0,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "confirm"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.54,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-018",
+   "category": "exits",
+   "history": [
+    "Полюс: держать пока цена выше 100-дневной средней, фиксировать прибыль при росте на 25%, 2021-2024"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "PLZL",
+     "start": "2021-01-01",
+     "end": "2024-12-31",
+     "strategy": "price_ma",
+     "params": {
+      "window": 100,
+      "ma": "sma"
+     },
+     "exits": {
+      "take_profit_pct": 25.0
+     }
+    },
+    "assumed": [],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.71,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-019",
+   "category": "unsupported",
+   "history": [
+    "Новатэк купить и держать, стоп-лосс 5% на часовых свечах"
+   ],
+   "gold_status": "unsupported",
+   "predicted": {
+    "status": "unsupported",
+    "message": "Поддерживаются только дневные свечи.",
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": [
+     "start=2026-12-22",
+     "end=2026-12-22"
+    ],
+    "retried": true,
+    "retry_problems": [
+     "Поддерживаются только дневные свечи."
+    ]
+   },
+   "latency_s": 3.04,
+   "status": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  },
+  {
+   "id": "exits-020",
+   "category": "exits",
+   "history": [
+    "Фосагро buy and hold 2022-2024 stop loss 10%"
+   ],
+   "gold_status": "ready",
+   "predicted": {
+    "status": "ready",
+    "rule": {
+     "ticker": "PHOR",
+     "start": "2022-01-01",
+     "end": "2024-12-31",
+     "strategy": "buy_hold",
+     "params": {},
+     "exits": {
+      "stop_loss_pct": 10.0,
+      "confirm": 1
+     }
+    },
+    "assumed": [
+     "confirm"
+    ],
+    "mode": "llm",
+    "model": "qwen2.5:3b",
+    "rejected": []
+   },
+   "latency_s": 1.36,
+   "status": true,
+   "ticker": true,
+   "strategy": true,
+   "period": true,
+   "params": true,
+   "correct": true,
+   "dangerous": false,
+   "check_caught": false,
+   "check_false_alarm": false
+  }
+ ]
+}

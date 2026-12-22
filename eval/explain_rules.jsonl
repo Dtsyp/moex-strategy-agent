@@ -1,0 +1,12 @@
+{"ticker": "SBER", "start": "2023-01-01", "end": "2025-12-31", "strategy": "price_ma", "params": {"window": 50, "ma": "sma"}}
+{"ticker": "GAZP", "start": "2021-01-01", "end": "2023-12-31", "strategy": "price_ma", "params": {"window": 200, "ma": "sma"}}
+{"ticker": "LKOH", "start": "2021-01-01", "end": "2024-12-31", "strategy": "ma_cross", "params": {"fast": 20, "slow": 50, "ma": "ema"}}
+{"ticker": "GMKN", "start": "2019-01-01", "end": "2025-12-31", "strategy": "ma_cross", "params": {"fast": 50, "slow": 200, "ma": "sma"}}
+{"ticker": "VTBR", "start": "2022-01-01", "end": "2024-12-31", "strategy": "rsi", "params": {"period": 14, "buy_below": 30, "sell_above": 70}}
+{"ticker": "MGNT", "start": "2023-01-01", "end": "2025-06-30", "strategy": "rsi", "params": {"period": 7, "buy_below": 25, "sell_above": 75}}
+{"ticker": "PLZL", "start": "2020-01-01", "end": "2024-12-31", "strategy": "breakout", "params": {"entry": 20, "exit": 10}}
+{"ticker": "NLMK", "start": "2024-01-01", "end": "2025-12-31", "strategy": "breakout", "params": {"entry": 55, "exit": 20}}
+{"ticker": "YDEX", "start": "2024-12-01", "end": "2026-06-30", "strategy": "price_ma", "params": {"window": 20, "ma": "ema"}}
+{"ticker": "TATN", "start": "2018-06-01", "end": "2021-12-31", "strategy": "ma_cross", "params": {"fast": 10, "slow": 30, "ma": "sma"}}
+{"ticker": "AFLT", "start": "2022-06-01", "end": "2025-12-31", "strategy": "rsi", "params": {"period": 14, "buy_below": 30, "sell_above": 70}}
+{"ticker": "MOEX", "start": "2020-01-01", "end": "2026-12-01", "strategy": "breakout", "params": {"entry": 40, "exit": 20}}

@@ -1,600 +1,613 @@
-"""Russian text to a bounded rule. No market data, code execution or orders here."""
+"""Текст стратегии на русском -> правило бэктеста.
 
-from __future__ import annotations
+Три режима: rules (только правила), llm (модель с проверкой по тексту),
+hybrid (правила, а модель заполняет то, что правила не нашли).
+"""
 
-import hashlib
+import calendar
 import json
-import os
-from pathlib import Path
+import logging
 import re
-import time
-from urllib import error, request
-from uuid import uuid4
+from datetime import date
+from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_MODEL = "Qwen2.5-1.5B-Instruct-Q4_K_M"
-FIELDS = ("symbol", "period", "kind", "window", "on_equal", "condition")
-REASONS = (*FIELDS, "crossing", "short", "indicator", "multiple_symbols")
+from . import llm
+from .strategies import STOP_KEYS, STRATEGIES, defaults, describe, validate_rule
+from .universe import STOCKS, find_tickers
+
+log = logging.getLogger(__name__)
+PROMPT = Path(__file__).resolve().parents[1] / "prompts" / "parse.txt"
+DEFAULT_YEARS = 3
+
 QUESTIONS = {
-    "symbol": "Какую бумагу проверяем?",
-    "period": "Какой полный период нужно проверить?",
-    "kind": "Укажите вид средней, например «простая скользящая средняя (SMA)».",
-    "window": "За сколько торговых сессий считать среднюю?",
-    "on_equal": "Что делать при равенстве? Например, «при равенстве — в деньги».",
-    "condition": "Как меняется позиция при закрытии выше, ниже и точно на средней?",
+    "ticker": "Какую акцию проверить? Например: Сбербанк, Лукойл, Газпром, Яндекс.",
+    "strategy": "По какому правилу покупать и продавать? Например: «пока цена выше 50-дневной средней», "
+                "«пока 20-дневная средняя выше 50-дневной», «RSI ниже 30 - покупать, выше 70 - продавать» "
+                "или «покупать на пробое 20-дневного максимума».",
 }
-RULE_KEYS = {"symbol", "from", "to", "kind", "window", "on_equal"}
-
-
-def digest(value):
-    material = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(material.encode()).hexdigest()
-
-
-def scope():
-    data = json.loads((ROOT / "configs/scope.json").read_text(encoding="utf8"))
-    return {key: data[key] for key in ("symbols", "from", "to", "windows")}
-
-
-def schema(area):
-    """Grammar supplied to local inference; the Python validator is authoritative."""
-    def obj(properties):
-        return {"type": "object", "properties": properties, "required": list(properties),
-                "additionalProperties": False}
-
-    rule = obj({"symbol": {"enum": area["symbols"]}, "from": {"const": area["from"]},
-                "to": {"const": area["to"]}, "kind": {"const": "close_above_sma"},
-                "window": {"enum": area["windows"]}, "on_equal": {"const": "cash"}})
-    return {"oneOf": [
-        obj({"status": {"const": "ready"}, "rule": rule}),
-        obj({"status": {"const": "clarify"},
-             "missing": {"type": "array", "items": {"enum": list(FIELDS)}, "minItems": 1},
-             "question": {"type": "string"}}),
-        obj({"status": {"const": "unsupported"}, "reason": {"enum": list(REASONS)}}),
-    ]}
-
-
-def validate(reply, area):
-    if not isinstance(reply, dict):
-        raise ValueError("Ожидается JSON-объект")
-    status = reply.get("status")
-    if status == "ready" and set(reply) == {"status", "rule"}:
-        r = reply["rule"]
-        if (isinstance(r, dict) and set(r) == RULE_KEYS and
-                r["symbol"] in area["symbols"] and r["from"] == area["from"] and
-                r["to"] == area["to"] and type(r["window"]) is int and
-                r["window"] in area["windows"] and r["on_equal"] == "cash" and
-                r["kind"] == "close_above_sma"):
-            return reply
-    if status == "clarify" and set(reply) == {"status", "missing", "question"}:
-        m = reply["missing"]
-        if (type(m) is list and m and all(type(x) is str and x in FIELDS for x in m)
-                and len(set(m)) == len(m) and isinstance(reply["question"], str)
-                and reply["question"].strip()):
-            return reply
-    if status == "unsupported" and set(reply) == {"status", "reason"} and reply["reason"] in REASONS:
-        return reply
-    raise ValueError("Ответ нарушает схему или выходит за подтверждённую область")
-
-
-def _clarify(missing):
-    return {"status": "clarify", "missing": missing,
-            "question": " ".join(QUESTIONS[key] for key in missing)}
-
-
-def _rule(symbol, window, area):
-    return {"status": "ready", "rule": {"symbol": symbol, "from": area["from"],
-            "to": area["to"], "kind": "close_above_sma", "window": window, "on_equal": "cash"}}
-
-
-def _template(history, area):
-    """Explicit grammar baseline. Unknown phrasing abstains instead of inventing a field."""
-    text = " ".join(" ".join(history).lower().replace("ё", "е").split()).strip()
-    for token, why in [(r"пересеч|пересек", "crossing"), (r"шорт|коротк\w* позици", "short"),
-                       (r"\brsi\b|\bema\b|экспоненциальн", "indicator"),
-                       (r"\blkoh\b|лукойл", "symbol")]:
-        if re.search(token, text):
-            return {"status": "unsupported", "reason": why}
-    symbol_names = {"сбер": "SBER", "сбербанк": "SBER", "sber": "SBER",
-                    "газпром": "GAZP", "gazp": "GAZP"}
-    # Both multi-turn examples are in this grammar; extra qualifiers invalidate it.
-    grammar = (r"за февраль и март 2024 (?:держи|держать|держу) "
-               r"(?:(сбербанк|сбер|sber|газпром|gazp)[, ]+)?пока "
-               r"(?:цена закрытия|закрытие) (?:строго )?выше "
-               r"(?:простой скользящей средней|sma)(?:\s*\(?(\d+)\)?)?"
-               r"(?:\s+за (\d+) (?:торговых )?(?:сессий|дней))?"
-               r"(,? иначе (?:деньги|в деньги|выхожу в деньги))?[.!]?"
-               r"(?: окно средней [—-] (\d+) торговы[хе] сесси[ий]+[.!]?)?")
-    match = re.fullmatch(grammar, text)
-    if not match:
-        return {"status": "abstain", "reason": "Ввод вне грамматики шаблона"}
-    symbol, n1, n2, cash, n3 = match.groups()
-    windows = {int(n) for n in (n1, n2, n3) if n}
-    if len(windows) > 1:
-        return _clarify(["window"])
-    window = next(iter(windows), None)
-    symbol = symbol_names.get(symbol)
-    if symbol and symbol not in area["symbols"]:
-        return {"status": "unsupported", "reason": "symbol"}
-    if window is not None and window not in area["windows"]:
-        return {"status": "unsupported", "reason": "window"}
-    if (area["from"], area["to"]) != ("2024-02-01", "2024-03-31"):
-        return {"status": "unsupported", "reason": "period"}
-    missing = [key for key, value in [("symbol", symbol), ("window", window), ("on_equal", cash)]
-               if value is None]
-    return _clarify(missing) if missing else _rule(symbol, window, area)
-
-
-SYMBOL_ALIASES = {"SBER": r"\b(?:sber|сбер(?:банк)?(?:а|у|ом|е)?)\b",
-                  "GAZP": r"\b(?:gazp|газпром(?:а|у|ом|е)?)\b"}
-MONTHS = ("январ", "феврал", "март", "апрел", "ма[йяе]", "июн", "июл", "август",
-          "сентябр", "октябр", "ноябр", "декабр")
-MONTH = r"\b(?:" + "|".join(MONTHS) + r")\w*\b"
-NAMED_RANGE = re.compile(
-    r"\b(?:феврал[ьея](?:\s+2024)?\s+(?:и|по)\s+март(?:е|а)?"
-    r"|февраль(?:\s+2024)?\s*[-—–]\s*март)\s+2024\b"
-)
-DATE_TOKEN = re.compile(
-    r"\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}([./-])\d{1,2}\1\d{4})\b|"
-    r"\b\d{1,2}\s+" + MONTH + r"(?:\s+20\d{2})?"
-)
-
-
-def _period(text, area):
-    """Validate range, preserving date order/roles. Strip dates before indicator extraction."""
-    from datetime import date
-
-    start, end = (date.fromisoformat(area[k]) for k in ("from", "to"))
-    year_tokens = set(re.findall(r"\b20\d{2}\b", text))
-    if year_tokens - {str(start.year), str(end.year)}:
-        return "unsupported", text
-    endpoints = []
-    for m in DATE_TOKEN.finditer(text):
-        token = m.group()
-        numbers = [int(x) for x in re.findall(r"\d+", token)]
-        try:
-            if re.search(r"[а-я]", token):
-                month = next(n for n, stem in enumerate(MONTHS, 1) if re.search(stem, token))
-                dt = date(numbers[1] if len(numbers) == 2 else start.year, month, numbers[0])
-            elif len(token.split("-")[0]) == 4 and "-" in token:
-                dt = date(*numbers)
-            else:
-                day, month, year = numbers
-                dt = date(year, month, day)
-        except ValueError:
-            return "unsupported", text
-        before = text[max(0, m.start() - 32):m.start()]
-        is_start = re.search(r"\b(?:с|от|начал\w*|старт\w*)\s*[:=—-]?\s*$", before)
-        is_end = re.search(r"\b(?:по|до|конец|конца|окончани\w*)\s*[:=—-]?\s*$", before)
-        if dt not in (start, end) or (is_start and dt != start) or (is_end and dt != end):
-            return "unsupported", text
-        endpoints.append((dt, bool(is_start or is_end)))
-    months = [n for n, stem in enumerate(MONTHS, 1) if re.search(r"\b" + stem, text)]
-    if any(n < start.month or n > end.month for n in months):
-        return "unsupported", text
-    clean = re.sub(r"\b20\d{2}\b", " ", DATE_TOKEN.sub(" ", text))
-    if not year_tokens:
-        return "missing", clean
-    if endpoints:
-        # Accept one pair of exact endpoints. Any calendar expression left behind
-        # could give a different interpretation of the requested period.
-        outside = DATE_TOKEN.sub(" ", text)
-        if len(endpoints) > 2 or re.search(MONTH + r"|\b20\d{2}\b", outside):
-            return "unsupported", clean
-        if {dt for dt, _ in endpoints} == {start, end}:
-            if endpoints[0][0] == end and not any(label for _, label in endpoints):
-                return "unsupported", clean
-            return "ok", clean
-        # An isolated precise endpoint and two month names do not specify a full date range.
-        return "missing", clean
-    # Named calendar months must form one explicitly ordered inclusive range.
-    # «До марта» can refer to the start of March. Do not invent an end date.
-    if len(months) == 1 and re.search(r"\b(?:за|только в)\s+" + MONTH, text):
-        return "unsupported", clean
-    if len(months) != 2 or len(re.findall(MONTH, text)) != 2:
-        return "missing", clean
-    named = NAMED_RANGE.search(text)
-    if not named or (start.isoformat(), end.isoformat()) != ("2024-02-01", "2024-03-31"):
-        return "missing", clean
-    return "ok", clean
-
-
-NUMBER = (r"(?:\d{1,4}|два|две|двух|двумя|пять|пяти|пятью|десять|десяти|десятью|"
-          r"три|трех|четыре|четырех|шесть|шести|семь|семи|восемь|восьми|девять|девяти)")
-UNIT = r"(?:сесси\w*|дн(?:я|ей|и|е|ев\w*)|день|период\w*|бар\w*|свеч\w*|закрыти\w*)"
-WINDOW_PATTERNS = [
-    re.compile(r"\bsma\s*[-(:=]?\s*(?P<n>" + NUMBER + r")\s*\)?"),
-    re.compile(r"\b(?:окн\w*|период\w*|длин\w*|средн\w*)\s*(?:средн\w*|усреднения|sma)?"
-               r"\s*(?:за|из|по|на|в|=|:|—|-)?\s*(?P<n>" + NUMBER + r")\b"),
-    re.compile(r"(?<![а-я\d])(?P<n>" + NUMBER + r")\s*[- ]?\s*(?:торгов\w*\s+)?" + UNIT),
+UNSUPPORTED = [
+    (r"шорт|в\s+коротк|коротк\w+\s+позиц|продава\w*\s+без\s+покрыт", "Короткие позиции не поддерживаются: можно только купить акцию и потом продать."),
+    (r"плеч[оа]м?\b|маржинальн", "Торговля с плечом не поддерживается."),
+    (r"внутри\s+дня|внутридн|минутн|часов\w+\s+(?:свеч|график)|интрадей", "Поддерживаются только дневные свечи."),
+    (r"фьючерс|опцион|облигац|валют|крипт|биткоин", "Поддерживаются только акции Мосбиржи."),
+    (r"macd|боллинджер|стохастик|ichimoku|ишимоку|фибоначчи", "Этот индикатор пока не поддерживается. Доступны: средние, RSI, пробой."),
 ]
-NUMBERS = {"два": 2, "две": 2, "двух": 2, "двумя": 2,
-           "пять": 5, "пяти": 5, "пятью": 5, "десять": 10, "десяти": 10, "десятью": 10}
-
-
-def _window(clean, last_reply):
-    evidence = {}
-    for pattern in WINDOW_PATTERNS:
-        for m in pattern.finditer(clean):
-            evidence[m.span("n")] = m.group("n")
-    if last_reply:
-        reply = re.fullmatch(r"\s*(?:за|на)?\s*(" + NUMBER + r")\s*[,;.!]?\s*(?:да)?\s*[.!]?\s*", last_reply)
-        if reply:
-            offset = clean.rfind(last_reply)
-            if offset >= 0:
-                evidence[(offset + reply.start(1), offset + reply.end(1))] = reply[1]
-    windows = {int(value) if value.isdigit() else NUMBERS.get(value, -1) for value in evidence.values()}
-    residue = list(clean)
-    for start, end in evidence:
-        residue[start:end] = " " * (end - start)
-    return windows, "".join(residue)
-
-
-# Each clause must assign equities to the positive state and cash to the complementary states.
-# Consume compound comparisons and cash phrases before scanning their individual words.
-STATE_TOKENS = (
-    ("F", r"(?:во?\s+)?(?:всех\s+)?(?:остальн\w*|прочих|других|иных)\s+случа\w*|"
-          r"в\s+противном\s+случае|в\s+остальн\w*\s+время|иначе"),
-    ("LE", r"при\s+равенстве\s+и\s+ниже|(?:ниже|меньше)\s*(?:или|либо|/)\s*(?:равн\w*|на\s+уровне)|"
-           r"(?:равн\w*|на\s+уровне)\s*(?:или|либо|/)\s*(?:ниже|меньше)|"
-           r"не\s+(?:выше|больше|превыша\w*)|<=|≤"),
-    ("GE", r"(?:выше|больше)\s*(?:или|либо|/)\s*равн\w*|не\s+(?:ниже|меньше)|>=|≥"),
-    ("H", r"выше|больше|превыша\w*|>"),
-    ("L", r"ниже|меньше|<"),
-    ("E", r"(?:при\s+)?равенств\w*|равн[ыоае]\b|совпада\w*|на\s+уровне|==(?![=])"),
-    ("C", r"(?:остава\w*|остаюсь|нахожусь|держ\w*)\s+(?:в\s+)?(?:деньг\w*|денеж\w*|к[еэ]ш\w*)|"
-          r"(?:держ\w*|остав\w*)\s+наличн\w*|деньг\w*|денеж\w*|к[еэ]ш\w*|вне\s+(?:рынка|позиции)|"
-          r"без\s+(?:акци\w*|позиции)|выход\w*|выхо[дж]\w*|прода\w*|закрыва\w*\s+позици\w*|"
-          r"закрыть\s+позици\w*|ликвидир\w*\s+позици\w*"),
-    ("S", r"(?:(?<=[—–:])\s*акци\w*|в\s+(?:позици\w*|акци\w*|бумаг\w*|лонге)|покуп\w*|куп\w*|держ\w*|"
-          r"вход\w*|вхож\w*|открыва\w*\s+позици\w*|открыть\s+позици\w*|влад\w*|удерж\w*)"),
-)
-STATE_REGEX = re.compile("|".join("(?P<" + key + ">" + expr + ")" for key, expr in STATE_TOKENS))
-
-
-OPERAND = re.compile(r"(?P<close>закрыти\w*|закрыл(?:ась|ся)|закрыва(?:ется|лась)|\bclose\b)|"
-                     r"(?P<sma>\bsma(?=\b|\d)|средн\w*)")
-COMPARISONS = {"H", "L", "LE", "GE", "E"}
-REVERSED = {"H": "L", "L": "H", "LE": "GE", "GE": "LE", "E": "E"}
-
-
-def _comparison_tokens(text):
-    """Put every comparison in close-to-SMA order before assigning position outcomes."""
-    parts = re.split(r"([,;.!?\n])", text)
-    statements = [[]]
-    last_subject = None
-    for clause in parts:
-        if clause in (".", ";", "!", "?", "\n"):
-            if statements[-1]:
-                statements.append([])
-            continue
-        operands = list(OPERAND.finditer(clause))
-        states = list(STATE_REGEX.finditer(clause))
-        comparisons = [m for m in states if m.lastgroup in COMPARISONS]
-        normalized = {}
-        for i, cmp in enumerate(comparisons):
-            # Bind operands only within the current comparison, never across a clause break.
-            start = comparisons[i-1].end() if i else 0
-            end = comparisons[i+1].start() if i+1 < len(comparisons) else len(clause)
-            left = [m for m in operands if start <= m.start() and m.end() <= cmp.start()]
-            right = [m for m in operands if cmp.end() <= m.start() < end]
-            subject = left[-1].lastgroup if left else None
-            if right:
-                obj = right[0].lastgroup
-                if subject == obj:
-                    # Example: close > close, even if an SMA is mentioned elsewhere.
-                    return []
-                if not subject:
-                    subject = "sma" if obj == "close" else "close"
-            subject = subject or last_subject
-            if not subject:
-                # An isolated nominal equality does not depend on operand order.
-                if cmp.lastgroup != "E":
-                    return []
-            else:
-                last_subject = subject
-            normalized[cmp.start()] = REVERSED[cmp.lastgroup] if subject == "sma" else cmp.lastgroup
-        local = [normalized.get(m.start(), m.lastgroup) for m in states]
-        # Treat consecutive action synonyms inside *one clause* as one action.
-        # A new declaration separated by punctuation always keeps its own action.
-        statements[-1].extend(tag for i, tag in enumerate(local)
-                              if i == 0 or tag not in ("S", "C") or tag != local[i-1])
-    return [statement for statement in statements if statement]
-
-
-def _states(text):
-    # Each permissible atomic relation denotes a subset of the three observable
-    # outcomes of comparing close against SMA. Assign an action to every member.
-    states = {"L": ("L",), "E": ("E",), "H": ("H",), "LE": ("L", "E"),
-              "GE": ("H", "E"), "F": ("otherwise",)}
-    statements = _comparison_tokens(text)
-    if not statements or sum(map(len, statements)) > 16:
-        return "condition"
-    if sum(statement.count("S") for statement in statements) != 1:
-        return "condition"
-    actions = {}
-    for statement in statements:
-        # One atomic predicate and one action per declaration. Combining multiple
-        # predicates with «и» cannot silently turn their intersection into a union.
-        if len(statement) % 2:
-            return "condition"
-        for first, second in zip(statement[::2], statement[1::2]):
-            relation, action = (second, first) if first in ("C", "S") else (first, second)
-            if relation not in states or action not in ("C", "S"):
-                return "condition"
-            for outcome in states[relation]:
-                if outcome in actions and actions[outcome] != action:
-                    return "condition"
-                actions[outcome] = action
-    table = tuple(actions.get(key, actions.get("otherwise")) for key in ("L", "E", "H"))
-    if table == ("C", "C", "S"):
-        return "ok"
-    if table == ("C", None, "S"):
-        return "on_equal"
-    return "condition"
-
-
-# Only a complete, isolated statement of the supported execution convention is removable.
-# All other explicit fill/cost/quantity/time overrides require a separate product contract.
-STANDARD_EXECUTION = re.compile(
-    r"(?:^|(?<=[.;]))\s*(?:сигнал\s+(?:по|на)\s+(?:текущ\w*\s+)?закрыти\w*\s*[,;]\s*)?"
-    r"исполнение\s+на\s+(?:следующем\s+открытии|открытии\s+следующей\s+(?:торговой\s+)?сессии)"
-    r"\s*(?=[.;]|$)")
-OUT_OF_SCOPE_EXECUTION = re.compile(
-    r"исполне\w*|исполня\w*|исполнить|заявк\w*|ордер\w*|\b(?:fill|execution|fee|lag|delay|slippage)\b|"
-    r"комисси\w*|проскальзыван\w*|задерж\w*|отлож\w*|лаг(?:ом|и|а)?\b|через\s+|спустя\s+|"
-    r"в\s+(?:тот\s+же|день\s+сигнала)|размер\w*|капитал\w*|депозит\w*|дол(?:я|ю|ей)\b|"
-    r"лот(?:а|ов|ами|ом|ы)?\b|половин\w*|\bчаст[ьи]ю?\b|предыдущ\w*|вчера\w*|позавчера\w*|"
-    r"прошл\w*\s+(?:дн\w*|цен\w*|сесси\w*|закрыти\w*|открыти\w*)|\b(?:previous|yesterday|prior|shifted)\b|"
-    r"(?:покуп\w*|куп\w*|прода\w*|вход\w*|выйти|выход\w*|торгу\w*|сделк\w*)\s+"
-    r"(?:(?:акци\w*|бумаг\w*)\s+)?(?:по|на)\s+(?:цене\s+)?(?:закрыти\w*|открыти\w*|close|open)\b|"
-    r"\bоткрыти\w*|\bopen\b|цен\w*\s+открыти|следующ\w*\s+(?:закрыти|сесси|дн)"
-)
-
-
-# A ready rule must consume the entire instruction. The earlier field checks diagnose
-# missing details; this grammar gates execution and fails closed on extra assertions.
-_DATE = r"(?:\d{4}-\d\d?-\d\d?|\d\d?[./-]\d\d?[./-]\d{4}|\d\d?\s+(?:февраля|марта)(?:\s+20\d\d)?)"
-_MONTHS = r"(?:феврал[ьяе]|марта?|марте)"
-_FULL_PERIOD = re.compile(
-    r"(?<!\w)(?:(?:период|даты|интервал)\s*[:—]?\s*)?"
-    r"(?:(?:за|на|в|с|от|между)\s+)?(?:"
-    + _DATE + r"\s*(?:по|до|и|[-—–])\s*" + _DATE
-    + r"|(?:до|по)\s+" + _DATE + r"\s*,?\s*(?:начиная\s+)?(?:с|от)\s+" + _DATE
-    + r"|" + _MONTHS + r"(?:\s+20\d\d)?\s*(?:и|по|до|[—–-])\s*" + _MONTHS
-    + r"\s+20\d\d)(?:\s+(?:года|год|г))?(?:\s+включительно)?(?!\w)")
-_EXACT_N = r"(?:\d{1,3}|два|две|двух|двумя|пять|пяти|пятью|десять|десяти|десятью)"
-_SESSIONS = r"(?:торгов(?:ых|ые|ую|ым|ыми)\s+)?(?:сесс(?:ий|ии|ию|иям)|дн(?:ей|я|ям|и)|день|закрыти[йя])"
-_WINDOW_PART = r"(?:\s*(?:[-(:=]\s*)?" + _EXACT_N + r"\s*\)?|\s+(?:за|по|на|из)\s+" + _EXACT_N + r"\s+" + _SESSIONS + r")"
-_WINDOW_REPLY = re.compile(r"\s*(?:(?:окно|период)(?:\s+(?:средней|sma))?\s*[:=—-]?\s*|за\s+)?"
-                           + _EXACT_N + r"(?:\s+" + _SESSIONS + r")?\s*[!.]?\s*")
-_AVERAGE_FORM = (r"(?:sma" + _WINDOW_PART + r"?|"
-                 r"(?:прост(?:ая|ую|ой|ою)\s+)?(?:скользящ(?:ая|ую|ей|ею)\s+)?"
-                 r"средн(?:яя|юю|ей|ею)" + _WINDOW_PART + r"?)")
-_AVERAGE = (r"(?:(?:двух|пяти|десяти|\d{1,3}[- ]?)дневн(?:ая|ую|ой|ою)\s+)?" + _AVERAGE_FORM)
-_CLOSE = r"(?:(?:дневн(?:ое|ого|ой)|текущ(?:ее|его|ей))\s+)?(?:цен[аыеу]\s+)?(?:закрыти[еяию]|close)"
-_TICKER = "(?:" + "|".join(SYMBOL_ALIASES.values()) + ")"
-_ACTION_CASH = (r"(?:выхожу|выходить|выйти|продаю|продай|продать|продавай|продаем|продавать)"
-                r"(?:\s+(?:в\s+деньги|акци[июи]|бумагу|в\s+к[еэ]ш))?|"
-                r"(?:(?:держу|держать|оставляю|остаюсь|оставайся|перехожу|перейти)\s+)?"
-                r"(?:в\s+)?(?:деньг(?:и|ах|ами)|к[еэ]ш[еа]?|наличных|денежных\s+средствах|"
-                r"вне\s+(?:рынка|позиции)|без\s+(?:позиции|акций))|"
-                r"(?:закрываю|закрыть|закрой)\s+позицию")
-_ACTION_STOCK = (r"(?:держу|держи|держать|держим|удерживаю|удерживать|покупаю|покупать|покупай|"
-                 r"купи|купить|беру|владею)(?:\s+(?:бумаг(?:у|и|ой)|акци(?:и|ю|ей|ями)))?|"
-                 r"(?:открываю|открыть|открой)\s+позицию|(?:остаюсь\s+)?в\s+(?:позиции|акциях|бумаге|лонге)|акции")
-_CONTRAST = (r"(?:во?\s+)?(?:всех\s+)?(?:остальных|прочих|других|иных)\s+случаях|"
-             r"в\s+противном\s+случае|в\s+остальное\s+время|иначе")
-_REL = (r"при\s+равенстве\s+и\s+ниже|(?:ниже|меньше|выше|больше)\s*(?:или|либо|/)\s*равн(?:о|а|ы|а\s+ей)|"
-        r"(?:не\s+)?(?:выше|ниже|больше|меньше|превышает)|[<>]=?|==|[≤≥]")
-_EQ = r"(?:(?:при\s+)?равенстве|равн[оаы]|на\s+уровне)"
-# Replace only whole recognized phrases. Letters, digits and other unparsed source
-# characters survive as unrecognized text and cannot be consumed by the final grammar.
-_LEXER_PARTS = [
-    ("I", _AVERAGE), ("R", r"(?:строго\s+)?" + "(?:" + _REL + ")"), ("E", _EQ), ("F", _CONTRAST),
-    ("C", _ACTION_CASH), ("S", _ACTION_STOCK), ("B", _CLOSE),
-    ("P", r"по"), ("K", r"если|когда|пока|при"), ("A", r"а|и|то|тогда"),
+NUMERALS = [
+    (r"двухсот\w*|двести", 200), (r"ста|сто", 100), (r"пятидесят\w*|пятьдесят", 50),
+    (r"тридцат\w*", 30), (r"двадцат\w*", 20), (r"пятнадцат\w*", 15), (r"четырнадцат\w*", 14),
+    (r"десят[иь]\w*", 10), (r"пят(?:ь|и|ью)", 5), (r"тр[её]х|три", 3), (r"дв[уа]х|два|две|двум\w*", 2),
 ]
-_LEXER = re.compile("|".join("(?P<" + tag + ">(?<![а-яa-z0-9_])(?:" + pat
-                              + ")(?![а-яa-z0-9_]))" if tag not in ("R",) else
-                              "(?P<R>(?:" + pat + "))" for tag, pat in _LEXER_PARTS))
-_COMPARISON = r"(?:BRI|IRB|RIPB|BR|IR|RI|RB|R|E)"
-_PREDICATE = r"(?:F|K?" + _COMPARISON + r")"
-_PAIR = r"(?:[SC]K?" + _PREDICATE + r"|" + _PREDICATE + r"A?[SC])"
-_FULL_RULE = re.compile(r"A?" + _PAIR + r"(?:A?" + _PAIR + r"){1,4}")
-_HEADER = re.compile(r"^\s*(?:(?:пожалуйста[, ]+)?(?:проверь|проверить|протестируй|посчитай)"
-                     r"(?:\s+(?:правило|стратегию|бэктест))?\s*[:;,]?\s*)", re.I)
+MONTHS = ["январ", "феврал", "март", "апрел", "ма[йяюе]", "июн", "июл", "август", "сентябр", "октябр", "ноябр", "декабр"]
+MONTH = r"(?<!\w)(" + "|".join(MONTHS) + r")\w*"
+DATE = r"(\d{1,2})[./](\d{1,2})[./](\d{4})|(\d{4})-(\d{2})-(\d{2})|(\d{1,2})\s+" + MONTH + r"\s+(\d{4})"
+YEAR = r"(?<!\d)(20[0-3]\d)(?!\d)"
+MONTH_YEAR = MONTH + r"(?:\s+" + YEAR + r")?"
+GOLDEN_CROSS = r"золот\w*\s+крест|смерт\w*\s+крест"
+EMA = r"\bema|экспоненц"
+# Без хотя бы одного из этих слов стратегия из ответа модели считается выдуманной.
+MA_HINT = r"средн|\bsma|\bema|\bma\b|скользящ|мувинг|крест|пересе|днев[нк]"
+BUY_HOLD = (r"(?:куп|покуп)\w*[^.]{0,80}?держ|buy\s*(?:and|&|n)\s*hold|(?:куп|покуп)\w*[^.]{0,50}?на\s+открыти"
+            r"|просто\s+держ")
+STRATEGY_HINTS = {
+    "price_ma": MA_HINT, "ma_cross": MA_HINT,
+    "rsi": r"\brsi\b|\bрси\b|относительн\w+\s+сил|перепродан|перекуплен",
+    "breakout": r"пробо|пробит|breakout|дончиан|канал|максимум|минимум|\bхай\b|(?<!\w)вход",
+    "buy_hold": BUY_HOLD + r"|тейк|стоп|take|stop",
+}
+AMOUNT = r"(\d+(?:[.,]\d+)?)"
+TAKE_PROFIT = (r"(?:тейк\w*(?:-?профит\w*)?|take[\s-]?profit|фиксир\w*\s+прибыл\w*|прибыл\w*|рост\w*|вырост\w*|выраст\w*"
+               r"|подним\w*|подорож\w*|изменени\w*\s+цены)\s*(?:на\s+|в\s+|при\s+)?\+?\s*" + AMOUNT + r"\s*%"
+               r"|\+\s*" + AMOUNT + r"\s*%")
+STOP_PCT = (r"(?:стоп\w*(?:-?лосс\w*)?|stop[\s-]?loss|убыт\w*|паден\w*|упад\w*|сниж\w*|подешев\w*)"
+            r"\s*(?:на\s+|в\s+|при\s+|по\s+)?-?\s*" + AMOUNT + r"\s*%|(?<![\w\d])-\s*" + AMOUNT + r"\s*%")
+RUBLES = r"\s*(?:руб\w*\.?|₽|р\.)"
+STOP_PRICE = (r"(?:стоп\w*|stop)\s*(?:по\s+цене\s+|на\s+|в\s+|по\s+|при\s+)?" + AMOUNT + RUBLES
+              + r"|(?:опуст\w*|упад\w*|сниж\w*|подешев\w*)\s+(?:до|ниже)\s+" + AMOUNT + RUBLES)
+CONFIRM = r"(?:по\s+)?(\d{1,2})\s*(?:закрыти\w*|дн\w*|сесси\w*)\s+подряд"
+FUTURE = r"завтра|послезавтра|сегодня|на\s+следующ\w+\s+недел"
+FIELD_NAMES = {"ticker": "акция", "strategy": "стратегия", "start": "начало периода", "end": "конец периода",
+               "window": "окно средней", "fast": "быстрая средняя", "slow": "медленная средняя", "ma": "тип средней",
+               "period": "период RSI", "buy_below": "уровень покупки RSI", "sell_above": "уровень продажи RSI",
+               "entry": "окно входа", "exit": "окно выхода", "take_profit_pct": "тейк-профит, %",
+               "stop_loss_pct": "стоп, %", "stop_price": "стоп по цене", "confirm": "закрытий подряд для стопа"}
+LATIN_TERMS = {"sma", "ema", "rsi", "breakout", "moex", "tqbr", "donchian"}
+BUY = r"куп|покуп|вход|бер[уе]|перепродан"
+SELL = r"прода|выход|выйти|выхож|закры|перекуплен"
 
 
-def _fully_recognized(history):
-    pieces = []
-    for i, turn in enumerate(history):
-        text = turn.casefold().replace("ё", "е")
-        if i and (_WINDOW_REPLY.fullmatch(text) or re.fullmatch(
-                r"\s*(?:простая скользящая средняя(?:\s*\(sma\))?|sma)[.!]?\s*", text)):
-            continue
-        text = STANDARD_EXECUTION.sub(" ", text)
-        text = _HEADER.sub(" ", text)
-        text = _FULL_PERIOD.sub(" ", text)
-        # A verified ticker is allowed as the subject, in a position clause, or in a heading.
-        text = re.sub(r"(?:(?<!\w)(?:для|по)\s+)?(?:акци(?:я|ю|и|й|ям|ях|ей|ями)\s+)?"
-                      + _TICKER, " ", text)
-        text = _LEXER.sub(lambda match: match.lastgroup, text)
-        pieces.append(text)
-    # Capitalization of the original text has already been folded. The uppercase markers
-    # now come only from the lexer. Ellipses, foreign symbols and unparsed words fail.
-    skeleton = re.sub(r"[\s,.;:!?—–-]+", "", " ".join(pieces))
-    return skeleton.count("S") == 1 and bool(_FULL_RULE.fullmatch(skeleton))
+def normalize(text):
+    text = text.lower().replace("ё", "е")
+    # «пятидесятидневная» -> «пятидесяти-дневная», дальше числительное заменится числом.
+    text = re.sub(r"(двухсот|сто|пятидесяти|тридцати|двадцати|пятнадцати|четырнадцати|десяти|пяти|трех|двух)(дневн)",
+                  r"\1-\2", text)
+    for pattern, value in NUMERALS:
+        text = re.sub(r"(?<!\w)(?:" + pattern + r")(?!\w)", str(value), text)
+    return text
 
 
-def _guard_ready(history, proposal, area):
-    """Check evidence for executable proposals. Only a complete positive decision can reach confirmation."""
-    if proposal["status"] == "clarify" and set(proposal["missing"]) & {"on_equal", "kind"}:
-        return _clarify(proposal["missing"])
-    if proposal["status"] != "ready":
-        return proposal
-    rule = proposal["rule"]
-    text = " ".join(history).casefold().replace("ё", "е")
-    text = STANDARD_EXECUTION.sub(" ", text)
-    if OUT_OF_SCOPE_EXECUTION.search(text):
-        return {"status": "unsupported", "reason": "condition"}
-    for pattern, code in [
-        (r"пересеч|пересек", "crossing"), (r"шорт|коротк\w* позици", "short"),
-        (r"\brsi\b|\bema\b|экспоненциальн|взвешенн|macd|боллинджер", "indicator"),
-        (r"при равенств[^.!?]{0,45}(?:ничего не дел|(?:сохран|остав)\w*\s+(?:текущ|прежн|позици)|прежн)", "on_equal"),
-        (r"лукойл|яндекс|\blkoh\b|\bydex\b", "symbol"),
-        (r"внутридн|внутри дня|часов(?:ые|ой|ых)|минутн|недельн|стоп[- ]?лосс|тейк[- ]?профит|"
-         r"плеч[оа]|плечом|добав\w* позици|объем|оборот|ликвидн|прибыл|убыт|"
-         r"волатильн|импульс|новост|дивиденд|цен\w* открыти|цена откро|раз в|процент|%", "condition"),
-    ]:
-        if re.search(pattern, text):
-            return {"status": "unsupported", "reason": code}
-    tickers = {s for s, pattern in SYMBOL_ALIASES.items() if re.search(pattern, text)}
-    explicit_names = set(re.findall(r"\b[A-Z]{3,7}\b", " ".join(history)))
-    if explicit_names - set(area["symbols"]) - {"SMA", "TQBR", "RUB", "CLOSE"}:
-        return {"status": "unsupported", "reason": "symbol"}
-    if len(tickers) > 1:
-        return {"status": "unsupported", "reason": "multiple_symbols"}
-    missing = []
-    if tickers != {rule["symbol"]}:
-        missing.append("symbol")
-    period, clean = _period(text, area)
-    if period == "unsupported":
-        return {"status": "unsupported", "reason": "period"}
-    if period == "missing":
-        missing.append("period")
-    if not re.search(r"\bsma(?=\b|\d)|прост\w*[^.!?]{0,35}средн|средн\w*[^.!?]{0,35}прост", clean):
-        missing.append("kind")
-    last = history[-1].casefold().replace("ё", "е") if len(history) > 1 else ""
-    windows, residue = _window(clean, last)
-    if windows - set(area["windows"]):
-        return {"status": "unsupported", "reason": "window"}
-    if windows != {rule["window"]}:
-        missing.append("window")
-    if re.search(r"\d", residue):
-        return {"status": "unsupported", "reason": "condition"}
-    # Negated comparators with stable meaning are supported; other negations require clarification.
-    plain = re.sub(r"\bне\s+(?:выше|ниже|больше|меньше|превыша\w*)", "", clean)
-    if re.search(r"\b(?:не|никогда|нет|кроме|противоположн\w*|исключ\w*|только\s+если|"
-                 r"дополнительн\w*|одновременно|при\s+условии)\b", plain):
-        missing.append("condition")
-    elif not re.search(r"закрыти|закрыва(?:ется|лась)|закрыл(?:ась|ся)|close", clean):
-        missing.append("condition")
-    else:
-        state = _states(clean)
-        if state != "ok":
-            missing.append(state)
-    if not missing and not _fully_recognized(history):
-        missing.append("condition")
-    return _clarify(missing) if missing else proposal
+def month_index(token):
+    return next(i for i, stem in enumerate(MONTHS, 1) if re.match(stem, token))
 
 
-def _prompt(area):
-    base = (ROOT / "prompts/parse.txt").read_text(encoding="utf8")
-    return base + "\nCurrent scope (authoritative): " + json.dumps(area, ensure_ascii=False, sort_keys=True)
+def _last_day(year, month):
+    return date(year, month, calendar.monthrange(year, month)[1])
 
 
-def _valid_history(history):
-    return (isinstance(history, list) and 1 <= len(history) <= 12
-            and all(type(turn) is str and turn.strip() for turn in history)
-            and sum(map(len, history)) <= 16000)
-
-
-def _apply_provider(history, raw, area):
-    if not _valid_history(history):
-        raise ValueError("История запроса отсутствует или имеет неверный формат")
-    provider = validate(json.loads(raw), area)
-    result = _guard_ready(history, provider, area)
-    return {**result, "validated_provider": provider, "guard_applied": result != provider}
-
-
-def validate_recorded_provider(history, raw):
-    """Apply the same schema and workflow guard to a recorded model completion, without I/O to a model."""
-    area = scope()
-    hashes = {"prompt_hash": hashlib.sha256(_prompt(area).encode()).hexdigest(),
-              "schema_hash": digest(schema(area))}
+def _shift_years(day, years):
     try:
-        return {**_apply_provider(history, raw, area), **hashes}
-    except (ValueError, TypeError, KeyError) as exc:
-        return {"status": "error", "error": str(exc), "error_type": "provider_or_schema", **hashes}
+        return day.replace(year=day.year - years)
+    except ValueError:
+        return day.replace(year=day.year - years, day=28)
 
 
-def record_path(history, model, prompt_hash, schema_hash):
-    key = digest([history, model, prompt_hash, schema_hash])
-    return ROOT / "examples/recordings" / (key + ".json")
+def _role(text, position):
+    """Слово перед датой: «с 2021» - начало, «до 2023» - конец."""
+    before = text[max(0, position - 12):position]
+    if re.search(r"(?:\bс|\bот|начиная\s+с)\s*$", before):
+        return "start"
+    if re.search(r"(?:\bпо|\bдо)\s*$", before):
+        return "end"
+    return None
 
 
-def _remote(history, model, prompt, grammar):
-    base = os.environ.get("MOEX_LLM_BASE_URL", "").strip().rstrip("/")
-    if not base:
-        raise RuntimeError("Задайте MOEX_LLM_BASE_URL для OpenAI-совместимого API")
-    headers = {"Content-Type": "application/json"}
-    if secret := os.environ.get("MOEX_LLM_API_KEY"):
-        headers["Authorization"] = "Bearer " + secret
-    messages = [{"role": "system", "content": prompt},
-                {"role": "user", "content": json.dumps({"user_turns": history}, ensure_ascii=False)}]
-    payload = {"model": model, "messages": messages, "temperature": 0, "max_tokens": 230,
-               "response_format": {"type": "json_schema", "json_schema": {
-                   "name": "strategy_parse", "schema": grammar}}}
-    req = request.Request(base + "/chat/completions", data=json.dumps(payload).encode(),
-                          headers=headers, method="POST")
-    with request.urlopen(req, timeout=float(os.environ.get("MOEX_LLM_TIMEOUT", "30"))) as res:
-        envelope = json.load(res)
-    return envelope["choices"][0]["message"]["content"], envelope.get("model", model)
+def extract_period(text, today):
+    """Вернуть (start, end, остаток текста без дат). Отсутствующие границы - None."""
+    points = []
+
+    def take(match, start_day, end_day):
+        points.append((match.start(), start_day, end_day, _role(text, match.start())))
+        return " " * len(match.group())
+
+    def full_date(m):
+        g = m.groups()
+        if g[0]:
+            day = date(int(g[2]), int(g[1]), int(g[0]))
+        elif g[3]:
+            day = date(int(g[3]), int(g[4]), int(g[5]))
+        else:
+            day = date(int(g[8]), month_index(g[7]), int(g[6]))
+        return take(m, day, day)
+
+    try:
+        rest = re.sub(DATE, full_date, text)
+    except ValueError:
+        return None, None, text
+    # Месяцы: «с марта 2023 по июнь 2024», «с марта по июнь 2024», «за март 2024».
+    month_tokens = list(re.finditer(MONTH_YEAR, rest))
+    if month_tokens:
+        years = [int(m.group(2)) for m in month_tokens if m.group(2)]
+        if years:
+            for m in month_tokens:
+                year = int(m.group(2)) if m.group(2) else years[-1]
+                month = month_index(m.group(1))
+                points.append((m.start(), date(year, month, 1), _last_day(year, month), _role(rest, m.start())))
+            for m in reversed(month_tokens):
+                rest = rest[:m.start()] + " " * (m.end() - m.start()) + rest[m.end():]
+    for m in re.finditer(YEAR, rest):
+        year = int(m.group(1))
+        points.append((m.start(), date(year, 1, 1), date(year, 12, 31), _role(rest, m.start())))
+    rest = re.sub(YEAR + r"(?:\s*(?:год[ау]?|гг?\.?))?", " ", rest)
+    points.sort(key=lambda p: p[0])
+    if len(points) >= 2:
+        return points[0][1], points[-1][2], rest
+    if len(points) == 1:
+        _, first, last, role = points[0]
+        if role == "start":
+            return first, None, rest
+        if role == "end":
+            return None, last, rest
+        return first, last, rest
+    relative = re.search(r"(?:последн\w*|прошл\w*)\s+(\d+\s+)?(год|года|лет|месяц\w*|полгода)|(?:за\s+)(год|полгода)\b", rest)
+    if relative:
+        count = int(relative.group(1) or 1)
+        unit = relative.group(2) or relative.group(3)
+        if unit == "полгода":
+            count, unit = 6, "месяц"
+        if unit.startswith("месяц"):
+            months = today.year * 12 + today.month - 1 - count
+            start = date(months // 12, months % 12 + 1, min(today.day, 28))
+        else:
+            start = _shift_years(today, count)
+        return start, today, rest.replace(relative.group(), " ")
+    return None, None, rest
 
 
-def parse(history, mode="template"):
-    started = time.monotonic()
-    area = scope()
-    prompt = _prompt(area)
-    grammar = schema(area)
-    model = os.environ.get("MOEX_LLM_MODEL", DEFAULT_MODEL) if mode != "template" else "template-v1"
-    meta = {"mode": mode, "model": model, "prompt_hash": hashlib.sha256(prompt.encode()).hexdigest(),
-            "schema_hash": digest(grammar), "run_id": uuid4().hex, "attempts": 0, "attempts_log": [],
-            "raw": None}
+def _threshold_action(text, previous_end, start, end):
+    """К какому действию относится порог RSI: ближайшее слово «покупать» или «продавать».
 
-    def finish(result):
-        return {**result, **meta, "latency_ms": round((time.monotonic() - started) * 1000)}
+    Действие перед порогом ищем после предыдущего порога («покупать, когда RSI ниже 30»),
+    после порога - только до запятой («ниже 30 покупать, выше 70 продавать», «< 30 - покупка»).
+    """
+    action = "(" + BUY + ")|(" + SELL + ")"
+    candidates = []
+    for m in re.finditer(action, text[previous_end:start]):
+        candidates.append((start - (previous_end + m.end()), 0, "buy" if m.group(1) else "sell"))
+    after = re.split(r"[,.;]", text[end:end + 40])[0]
+    if m := re.search(action, after):
+        gap = m.start() if not re.match(r"\s*[-\u2013\u2014:]", after) else 0
+        candidates.append((gap, 1 if gap else -1, "buy" if m.group(1) else "sell"))
+    return min(candidates)[2] if candidates else None
 
-    if not _valid_history(history):
-        return finish({"status": "error", "error": "Ожидается от 1 до 12 непустых реплик до 16 000 символов суммарно"})
-    if mode == "template":
-        result = _template(history, area)
-        if result["status"] != "abstain":
-            validate(result, area)
-        return finish(result)
-    if mode == "replay":
-        path = record_path(history, model, meta["prompt_hash"], meta["schema_hash"])
+
+def _amount(match):
+    value = float(next(g for g in match.groups() if g).replace(",", "."))
+    return int(value) if value.is_integer() else value
+
+
+def extract_exits(text):
+    """Тейк-профит и стоп из текста. Возвращает (exits, текст без этих фраз), чтобы их числа
+    не приняли за окно средней или уровень RSI."""
+    text = re.sub(r"\s*процент\w*", "%", text)
+    exits = {}
+
+    def take(key, pattern, value=_amount):
+        nonlocal text
+        if m := re.search(pattern, text):
+            exits[key] = value(m)
+            text = text[:m.start()] + " " * (m.end() - m.start()) + text[m.end():]
+
+    take("stop_price", STOP_PRICE)
+    take("take_profit_pct", TAKE_PROFIT)
+    take("stop_loss_pct", STOP_PCT)
+    take("confirm", CONFIRM, lambda m: int(m.group(1)))
+    return exits, text
+
+
+def extract_strategy(text):
+    """Вид стратегии и явно названные параметры."""
+    numbers = r"(\d{1,3})"
+    if re.search(STRATEGY_HINTS["rsi"], text):
+        params = {}
+        if m := re.search(r"(?:rsi|рси)\s*[(\[]?\s*" + numbers + r"\b|(?:rsi|рси)[^.,;]{0,25}?(?:за|период\w*)\s+" + numbers, text):
+            params["period"] = int(m.group(1) or m.group(2))
+        previous_end = 0
+        for m in re.finditer(r"(?P<below>ниже|меньше|<|до)|(?P<above>выше|больше|>|превыш\w*)", text):
+            value = re.match(r"\s*" + numbers + r"(?!\d)", text[m.end():])
+            if not value:
+                continue
+            action = _threshold_action(text, previous_end, m.start(), m.end() + value.end())
+            previous_end = m.end() + value.end()
+            level = int(value.group(1))
+            if m.group("above") and action == "buy":
+                return "unsupported", {"message": "Покупка на росте RSI не поддерживается: "
+                                                  "RSI-стратегия покупает на перепроданности (низкий RSI)."}
+            if m.group("below") and action != "sell":
+                params["buy_below"] = level
+            elif m.group("above"):
+                params["sell_above"] = level
+        if m := re.search(r"уровн\w*\s+(\d{1,2})\s*(?:и|/)\s*(\d{1,2})", text):
+            low, high = sorted(int(g) for g in m.groups())
+            params.setdefault("buy_below", low)
+            params.setdefault("sell_above", high)
+        return "rsi", params
+    if re.search(r"пробо|пробит|breakout|дончиан|канал\w*\s+цен|максимум|минимум|\bхай\b|(?<!\w)вход\w*\s+(?:за\s+|по\s+)?\d", text):
+        params = {}
+        if m := re.search(r"максимум\w*\s+(?:за\s+)?" + numbers + r"|" + numbers + r"\s*-?\s*(?:дневн|сессионн)\w*\s+максимум", text):
+            params["entry"] = int(m.group(1) or m.group(2))
+        if m := re.search(r"минимум\w*\s+(?:за\s+)?" + numbers + r"|" + numbers + r"\s*-?\s*(?:дневн|сессионн)\w*\s+минимум", text):
+            params["exit"] = int(m.group(1) or m.group(2))
+        for key, word in (("entry", r"(?<!\w)вход"), ("exit", r"выход")):
+            if m := re.search(word + r"\w*\s+(?:за\s+|по\s+)?" + numbers, text):
+                params.setdefault(key, int(m.group(1)))
+        if m := re.search(r"(?:breakout|пробо\w*|канал\w*)\s+" + numbers + r"\s*(?:/|и)\s*" + numbers, text):
+            params.setdefault("entry", int(m.group(1)))
+            params.setdefault("exit", int(m.group(2)))
+        return "breakout", params
+    golden = re.search(GOLDEN_CROSS, text)
+    if not golden and not re.search(r"средн|\bsma|\bema|\bma\b|скользящ|мувинг|пересе|\d\s*-?\s*днев[нк]", text):
+        return ("buy_hold", {}) if re.search(BUY_HOLD, text) else (None, {})
+    params = {"ma": "ema"} if re.search(EMA, text) else {}
+    windows = []
+    pair = numbers + r"(?:\s*(?:и|/)\s*(\d{1,3}))?"
+    for m in re.finditer(r"(?:sma|ema|ma)\s*[-(\[]?\s*" + pair + r"|" + pair
+                         + r"\s*-?\s*(?:днев[нк]\w*|дн(?:я|ей|\.)?|день|сесси\w*|период\w*|бар\w*|свеч\w*)"
+                         + r"|(?:средн\w*|скользящ\w*|окн\w*|период\w*|длинн\w*|коротк\w*|быстр\w*|медленн\w*)\s+"
+                         + r"(?:средн\w*\s+)?(?:за\s+|в\s+|на\s+)?" + pair, text):
+        for value in (int(g) for g in m.groups() if g):
+            if value not in windows:
+                windows.append(value)
+    labeled = {}
+    for key, words in (("fast", r"быстр|коротк"), ("slow", r"медленн|длинн")):
+        if m := re.search(r"(?:" + words + r")\w*\s+(?:средн\w*\s+|sma\s*|ema\s*)?(?:за\s+|в\s+|на\s+)?" + numbers, text):
+            labeled[key] = int(m.group(1))
+    cross_words = re.search(r"пересе\w*\s+(?:двух\s+)?(?:скользящ\w*\s+|sma\s+|ema\s+)?(?:средн|\d)|быстр\w*|медленн\w*|"
+                            r"средн\w*\s+пересека|коротк\w*\s+средн|длинн\w*\s+средн|коротк\w*\s+выше\s+длинн", text)
+    if golden and not windows:
+        windows = [50, 200]
+    if len(windows) >= 2 or golden or cross_words:
+        if len(labeled) == 1 and len(windows) == 2:
+            (key, value), = labeled.items()
+            other = next(w for w in windows if w != value)
+            labeled["slow" if key == "fast" else "fast"] = other
+        if len(labeled) == 2:
+            params.update(labeled)
+        elif len(windows) >= 2:
+            params["fast"], params["slow"] = min(windows[:2]), max(windows[:2])
+        elif windows:
+            params["fast"] = windows[0]
+        return "ma_cross", params
+    if windows:
+        params["window"] = windows[0]
+    return "price_ma", params
+
+
+def extract_rules(raw, today):
+    """Черновик правила по одной реплике: только то, что явно есть в тексте."""
+    text = normalize(raw)
+    for pattern, message in UNSUPPORTED:
+        if re.search(pattern, text):
+            return {"unsupported": message}
+    draft = {}
+    tickers = find_tickers(text)
+    if len(tickers) > 1:
+        return {"unsupported": "За один запуск проверяется одна акция. Назовите одну из: "
+                               + ", ".join(tickers) + "."}
+    if tickers:
+        draft["ticker"] = tickers[0]
+    else:
+        latin = {word for word in re.findall(r"\b[A-Z][A-Za-z]{2,9}\b", raw)
+                 if word.lower() not in LATIN_TERMS}
+        if latin:
+            return {"unsupported": f"Акция {', '.join(sorted(latin))} не поддерживается. "
+                                   f"Доступны: {', '.join(STOCKS)}."}
+    exits, text = extract_exits(text)
+    start, end, rest = extract_period(text, today)
+    if start:
+        draft["start"] = start.isoformat()
+    if end:
+        draft["end"] = end.isoformat()
+    kind, params = extract_strategy(rest)
+    if kind == "unsupported":
+        return {"unsupported": params["message"]}
+    if not kind and exits:
+        kind, params = "buy_hold", {}
+        draft["inferred"] = True
+    if kind:
+        draft["strategy"] = kind
+        draft["params"] = params
+    if exits:
+        draft["exits"] = exits
+    return draft
+
+
+def merge(drafts):
+    """Более поздняя реплика уточняет более раннюю."""
+    result = {}
+    for draft in drafts:
+        if draft.get("unsupported"):
+            return {"unsupported": draft["unsupported"]}
+        # «Купить и держать», выведенное только из стопа в уточнении, не отменяет уже названную стратегию.
+        if draft.get("inferred") and result.get("strategy"):
+            draft = {k: v for k, v in draft.items() if k not in ("strategy", "params", "inferred")}
+        if "strategy" in draft and draft["strategy"] != result.get("strategy"):
+            result["params"] = {}
+        params = {**result.get("params", {}), **draft.get("params", {})}
+        exits = {**result.get("exits", {}), **draft.get("exits", {})}
+        if "strategy" in draft:
+            result.pop("inferred", None)
+        result.update({k: v for k, v in draft.items() if k not in ("params", "exits")})
+        if params or "strategy" in result:
+            result["params"] = params
+        if exits:
+            result["exits"] = exits
+    return result
+
+
+LLM_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "ticker": {"type": ["string", "null"]},
+        "strategy": {"type": ["string", "null"], "enum": [*STRATEGIES, None]},
+        "start": {"type": ["string", "null"]},
+        "end": {"type": ["string", "null"]},
+        "params": {"type": "object", "properties": {
+            **{key: {"type": ["integer", "null"]} for key in
+               ("window", "fast", "slow", "period", "buy_below", "sell_above", "entry", "exit")},
+            "ma": {"type": ["string", "null"], "enum": ["sma", "ema", None]}}},
+        "unsupported": {"type": ["string", "null"]},
+    },
+    "required": ["ticker", "strategy", "start", "end", "params", "unsupported"],
+}
+
+
+def extract_llm(history, today, feedback=None):
+    """Черновик от модели, где оставлено только то, что подтверждается текстом пользователя."""
+    system = PROMPT.read_text(encoding="utf-8").format(
+        today=today.isoformat(),
+        stocks="\n".join(f"{ticker} - {name}" for ticker, (name, _) in STOCKS.items()))
+    payload = {"реплики": history}
+    if feedback:
+        payload["ошибки_прошлой_попытки"] = feedback
+    answer = llm.chat_json(system, json.dumps(payload, ensure_ascii=False),
+                           LLM_SCHEMA, "parse_strategy")
+    text = normalize(" ".join(history))
+    numbers = {int(n) for n in re.findall(r"\d+", text)}
+    if re.search(GOLDEN_CROSS, text):
+        numbers |= {50, 200}
+    rejected = []
+    draft = {}
+    if answer.get("unsupported"):
+        draft["unsupported"] = str(answer["unsupported"])
+    ticker = answer.get("ticker")
+    if ticker:
+        if ticker in find_tickers(text) or (ticker in STOCKS and ticker.lower() in text):
+            draft["ticker"] = ticker
+        else:
+            rejected.append(f"ticker={ticker}")
+    kind = answer.get("strategy")
+    if kind in STRATEGIES and not re.search(STRATEGY_HINTS[kind], text):
+        rejected.append(f"strategy={kind}")
+    elif kind in STRATEGIES:
+        draft["strategy"] = kind
+        params = {}
+        for key, value in (answer.get("params") or {}).items():
+            if value is None or key not in defaults(kind):
+                continue
+            if key == "ma":
+                if value == "ema" and not re.search(EMA, text):
+                    rejected.append("ma=ema")
+                else:
+                    params[key] = value
+            elif value in numbers:
+                params[key] = value
+            else:
+                rejected.append(f"{key}={value}")
+        draft["params"] = params
+    relative = re.search(r"последн|прошл\w*\s+\d*\s*(?:год|лет|месяц)|за\s+(?:год|полгода)", text)
+    for key in ("start", "end"):
+        value = answer.get(key)
+        if not value:
+            continue
         try:
-            saved = json.loads(path.read_text(encoding="utf8"))
-            if (saved["history"] != history or saved["model"] != model or saved["mode"] != "live"
-                    or saved["prompt_hash"] != meta["prompt_hash"] or saved["schema_hash"] != meta["schema_hash"]):
-                raise ValueError("Запись не соответствует тексту или версии")
-            meta["raw"] = saved["raw"]
-            result = _apply_provider(history, meta["raw"], area)
-            meta["source_run_id"] = saved["run_id"]
-            return finish(result)
-        except (OSError, KeyError, TypeError, ValueError):
-            return finish({"status": "error", "error": "Для точной истории, модели и версии нет подходящей записи"})
-    if mode != "live":
-        return finish({"status": "error", "error": "Неизвестный режим разбора"})
-    if not os.environ.get("MOEX_LLM_BASE_URL"):
-        return finish({"status": "error", "error": "MOEX_LLM_BASE_URL не задан", "error_type": "not_configured"})
-    for i in range(2):
-        meta["attempts"] += 1
-        entry = {"attempt": i + 1}
-        meta["attempts_log"].append(entry)
+            day = date.fromisoformat(value)
+        except ValueError:
+            rejected.append(f"{key}={value}")
+            continue
+        if str(day.year) in text or relative:
+            draft[key] = day.isoformat()
+        else:
+            rejected.append(f"{key}={value}")
+    if rejected:
+        log.info("LLM: отброшены значения без опоры в тексте: %s", rejected)
+    return draft, rejected
+
+
+def finalize(draft, today):
+    """Готовое правило, вопрос пользователю или отказ."""
+    if draft.get("unsupported"):
+        return {"status": "unsupported", "message": draft["unsupported"]}
+    missing = [key for key in ("ticker", "strategy") if not draft.get(key)]
+    if missing:
+        return {"status": "clarify", "missing": missing,
+                "question": " ".join(QUESTIONS[key] for key in missing)}
+    assumed, notes = [], []
+    if draft.get("start") and date.fromisoformat(draft["start"]) > today:
+        return {"status": "clarify", "missing": ["dates"],
+                "question": f"Период с {draft['start'][:4]} года ещё не наступил: данные Мосбиржи есть по "
+                            f"{today.isoformat()}. Приложение проверяет правило на прошлых ценах и не "
+                            "прогнозирует будущую цену. Укажите прошлый период, например «с 2022 по 2026»."}
+    if draft.get("end") and date.fromisoformat(draft["end"]).year > today.year:
+        notes.append(f"Конец периода {draft['end']} ещё не наступил, поэтому расчёт сделан по "
+                     f"{today.isoformat()} - последний день с данными. Прогноз будущей цены приложение не "
+                     "делает: результат показывает, как правило сработало бы в прошлом.")
+    end = min(date.fromisoformat(draft["end"]), today) if draft.get("end") else today
+    if draft.get("start"):
+        start = date.fromisoformat(draft["start"])
+        if not draft.get("end"):
+            assumed.append("end_date")
+    else:
+        start = _shift_years(end, DEFAULT_YEARS)
+        assumed.append("dates")
+    kind = draft["strategy"]
+    params = {k: v for k, v in draft.get("params", {}).items() if k in defaults(kind)}
+    assumed += [key for key in STRATEGIES[kind].params if key not in params]
+    if draft.get("inferred"):
+        assumed.append("strategy")
+    exits = draft.get("exits") or {}
+    if any(key in exits for key in STOP_KEYS) and "confirm" not in exits:
+        assumed.append("confirm")
+    try:
+        rule = validate_rule({"ticker": draft["ticker"], "start": start.isoformat(),
+                              "end": end.isoformat(), "strategy": kind, "params": params, "exits": exits})
+    except ValueError as exc:
+        return {"status": "clarify", "missing": ["params"], "question": f"{exc} Уточните, пожалуйста."}
+    return {"status": "ready", "rule": rule, "assumed": assumed, **({"notes": notes} if notes else {})}
+
+
+def verify_rule(history, rule, assumed, today):
+    """Независимая сверка готового правила с текстом пользователя. Пустой список - правило подтверждено.
+
+    Ловит то, что пропускает пополевая проверка ответа модели: потерянные числа,
+    чужую стратегию, тип средней, период без опоры в тексте, расхождение описания с правилом.
+    """
+    turns = [normalize(turn) for turn in history]
+    text = " ".join(turns)
+    problems = []
+    explicit = merge(extract_rules(turn, today) for turn in history)
+    if explicit.get("unsupported"):
+        return [explicit["unsupported"]]
+    if explicit.get("end"):
+        explicit["end"] = min(explicit["end"], today.isoformat())
+    elif explicit.get("start"):
+        explicit["end"] = today.isoformat()
+    for key in ("ticker", "strategy", "start", "end"):
+        if explicit.get(key) and explicit[key] != rule[key]:
+            problems.append(f"{FIELD_NAMES[key]}: в запросе {explicit[key]}, в правиле {rule[key]}")
+    if explicit.get("strategy") == rule["strategy"]:
+        for key, value in explicit.get("params", {}).items():
+            if rule["params"].get(key) != value:
+                problems.append(f"{FIELD_NAMES.get(key, key)}: в запросе {value}, в правиле {rule['params'].get(key)}")
+    said, used = explicit.get("exits", {}), rule.get("exits", {})
+    for key in sorted(set(said) | set(used)):
+        if key == "confirm" and key not in said and used.get(key) == 1:
+            continue
+        if said.get(key) != used.get(key):
+            problems.append(f"{FIELD_NAMES[key]}: в запросе {said.get(key, 'нет')}, в правиле {used.get(key, 'нет')}")
+    if rule["ticker"] not in find_tickers(text) and rule["ticker"].lower() not in text:
+        problems.append(f"акция {rule['ticker']} не упоминается в запросе")
+    # Слова «стоп» и «тейк» относятся к выходам, а не к выбору стратегии.
+    hints = {**STRATEGY_HINTS, "buy_hold": BUY_HOLD}
+    hinted = [turn for turn in turns if any(re.search(hint, turn) for hint in hints.values())]
+    if hinted:
+        last = hinted[-1]
+        if not re.search(hints[rule["strategy"]], last):
+            problems.append(f"в запросе нет признаков стратегии «{STRATEGIES[rule['strategy']].title}»")
+        if rule["strategy"] == "price_ma" and re.search(r"пересе|крест|быстр|медленн", last):
+            problems.append("в запросе пересечение двух средних, а в правиле одна средняя")
+    ma = rule["params"].get("ma")
+    if ma == "ema" and not re.search(EMA, text):
+        problems.append("в правиле экспоненциальная средняя, а в запросе её нет")
+    if ma == "sma" and hinted and re.search(EMA, hinted[-1]):
+        problems.append("в запросе экспоненциальная средняя, а в правиле простая")
+    # Числа стратегии ищутся в тексте без фраз о стопе и тейке: «стоп 3%» не может дать окно средней 3.
+    values = {v for v in rule["params"].values() if isinstance(v, int)}
+    numbers = [re.findall(r"\d+", extract_period(extract_exits(turn)[1], today)[2]) for turn in turns]
+    stated = {int(token) for tokens in numbers for token in tokens}
+    if re.search(GOLDEN_CROSS, text):
+        stated |= {50, 200}
+    for key, value in rule["params"].items():
+        if isinstance(value, int) and key not in assumed and value not in stated:
+            problems.append(f"{FIELD_NAMES[key]} {value}: этого числа нет в описании правила")
+    for i, (turn, tokens) in enumerate(zip(turns, numbers)):
+        # Число из ранней реплики может быть заменено новым числом в следующих («лучше SMA 100»).
+        overridden = any(numbers[i + 1:])
+        for token in tokens:
+            if int(token) not in values and not overridden \
+                    and not (re.search(GOLDEN_CROSS, turn) and int(token) in (50, 200)):
+                problems.append(f"число {token} из запроса не попало в правило")
+    relative = re.search(r"последн|прошл|за\s+(?:год|полгода)|полгода", text)
+    if "dates" not in assumed:
+        if rule["start"][:4] not in text and not relative:
+            problems.append(f"начало периода {rule['start']} не следует из запроса")
+        if "end_date" not in assumed and rule["end"] != today.isoformat() and rule["end"][:4] not in text \
+                and not relative:
+            problems.append(f"конец периода {rule['end']} не следует из запроса")
+    echo = finalize(merge([extract_rules(f"{describe(rule)} С {rule['start']} по {rule['end']}.", today)]), today)
+    if echo.get("rule") != rule:
+        problems.append("описание правила в карточке расходится с тем, что будет посчитано")
+    return problems
+
+
+def parse(history, mode="hybrid", today=None):
+    """history - реплики пользователя по порядку: исходный запрос и ответы на уточнения."""
+    today = today or date.today()
+    history = [turn.strip() for turn in history if turn and turn.strip()]
+    if not history:
+        return {"status": "clarify", "missing": ["ticker", "strategy"],
+                "question": "Опишите стратегию: какую акцию, когда покупать и когда продавать.", "mode": mode}
+    rules = merge(extract_rules(turn, today) for turn in history)
+    result_meta = {"mode": mode}
+    def _merge_with_rules(model):
+        # Выходы (тейк, стоп) модель не извлекает: они всегда из детерминированного разбора.
+        if mode == "llm":
+            return {**model, **({"exits": rules["exits"]} if rules.get("exits") else {})}
+        # Отказы модели не используются: на dev у qwen2.5:3b их точность около 60%.
+        merged = dict(rules)
+        if not rules.get("unsupported"):
+            for key in ("ticker", "strategy", "start", "end"):
+                if not merged.get(key) and model.get(key):
+                    merged[key] = model[key]
+            if merged.get("strategy") == model.get("strategy"):
+                taken = set(rules.get("params", {}).values())
+                extra = {k: v for k, v in model.get("params", {}).items()
+                         if k not in rules.get("params", {}) and (k == "ma" or v not in taken)}
+                merged["params"] = {**extra, **rules.get("params", {})}
+        return merged
+
+    if mode == "rules" or (mode == "hybrid" and not llm.configured()):
+        draft = rules
+        result_meta["mode"] = "rules"
+    else:
         try:
-            meta["raw"] = None
-            raw, reported = _remote(history, model, prompt, grammar)
-            meta["raw"] = entry["raw"] = raw
-            entry["reported_model"] = reported
-            result = _apply_provider(history, raw, area)
-            return finish(result)
-        except error.HTTPError as exc:
-            entry["error"] = f"HTTP {exc.code}"
-            if exc.code not in (408, 429, 500, 502, 503, 504):
-                break
-        except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
-            entry["error"] = f"{type(exc).__name__}: {str(exc)[:200]}"
-    return finish({"status": "error", "error": meta["attempts_log"][-1]["error"], "error_type": "provider_or_schema"})
+            model, rejected = extract_llm(history, today)
+            result_meta.update(model=llm.model_name(), rejected=rejected)
+        except llm.LLMError as exc:
+            if mode == "llm":
+                return {"status": "error", "message": str(exc), **result_meta}
+            model = {}
+            result_meta.update(mode="rules", llm_error=str(exc))
+        draft = _merge_with_rules(model)
+    result = {**finalize(draft, today), **result_meta}
+    if result["status"] == "ready":
+        problems = verify_rule(history, result["rule"], result["assumed"], today)
+        if problems and result_meta["mode"] != "rules":
+            log.warning("правило не прошло сверку, повторяю запрос к модели: %s | %s", result["rule"], problems)
+            result_meta.update(retried=True, retry_problems=problems)
+            try:
+                model, rejected = extract_llm(history, today, feedback=problems)
+                result_meta["rejected"] = rejected
+                result = {**finalize(_merge_with_rules(model), today), **result_meta}
+                problems = verify_rule(history, result["rule"], result["assumed"], today) if result["status"] == "ready" else []
+            except llm.LLMError as exc:
+                result_meta["llm_error"] = str(exc)
+        if result["status"] == "ready" and problems:
+            log.warning("правило не прошло сверку с запросом: %s | %s", result["rule"], problems)
+            result = {"status": "clarify", "missing": ["check"], "problems": problems,
+                      "unverified_rule": result["rule"], **result_meta,
+                      "question": "Не получилось однозначно понять правило: " + "; ".join(p.rstrip(".") for p in problems)
+                                  + ". Опишите правило заново одной фразой или задайте параметры в карточке ниже."}
+    if re.search(FUTURE, normalize(" ".join(history))):
+        result.setdefault("notes", []).append("Приложение не торгует и не выставляет заявки на завтра: оно проверяет, как правило "
+                           "сработало бы на истории. Покупка «на открытии» означает открытие дня после сигнала.")
+    log.info("parse mode=%s status=%s turns=%s", result["mode"], result["status"], len(history))
+    return result
