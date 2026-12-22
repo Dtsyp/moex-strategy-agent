@@ -66,14 +66,16 @@ def test_llm_values_without_support_in_text_are_dropped():
     assert set(result["rejected"]) == {"ticker=GAZP", "window=77", "ma=ema", "start=2020-01-01", "end=2020-12-31"}
 
 
-def test_model_strategy_needs_a_word_in_text():
+def test_model_strategy_needs_a_word_in_text(monkeypatch):
+    monkeypatch.setenv("MOEX_LLM_BASE_URL", "http://127.0.0.1:9")
     with fake_model(model_answer(ticker="GAZP", strategy="rsi", params={"sell_above": 70})):
         result = parse(["Газпром, купить и посмотреть что будет"], "hybrid", TODAY)
     assert result["status"] == "clarify" and result["missing"] == ["strategy"]
     assert "strategy=rsi" in result["rejected"]
 
 
-def test_hybrid_fills_gaps_but_ignores_model_refusals():
+def test_hybrid_fills_gaps_but_ignores_model_refusals(monkeypatch):
+    monkeypatch.setenv("MOEX_LLM_BASE_URL", "http://127.0.0.1:9")
     with fake_model(model_answer(ticker="SBER", strategy="price_ma", params={"window": 30})):
         result = parse(["Сбер, держать выше тридцатидневной"], "hybrid", TODAY)
     assert result["status"] == "ready" and result["rule"]["params"]["window"] == 30
