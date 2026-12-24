@@ -18,7 +18,7 @@ def check(page):
             route.fulfill(json={"status": "ok", "model": "test", "provider": "NeuralDeep"},
                           headers={"Access-Control-Allow-Origin": "http://127.0.0.1:5173"})
 
-    page.route("**/health", health)
+    page.route("**/health?web=1", health)
     page.on("request", lambda req: posts.append(req.url) if req.method == "POST" else None)
     page.goto("http://127.0.0.1:5173/")
     warning = page.get_by_text("Нет связи с сервером", exact=False)

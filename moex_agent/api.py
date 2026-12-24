@@ -2,11 +2,14 @@
 
 import os
 from datetime import date, timedelta
+from pathlib import Path
 from threading import BoundedSemaphore, Lock
 from time import monotonic
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -80,7 +83,8 @@ def refresh(ticker, end):
 
 
 @app.get("/health")
-def health():
+def health(response: Response):
+    response.headers["Cache-Control"] = "no-store"
     return {"status": "ok", "model": llm.model_name() if llm.configured() else None,
             "provider": "NeuralDeep" if llm.endpoint() == llm.NEURALDEEP_URL else None,
             "version": os.getenv("RENDER_GIT_COMMIT", "local")[:12], "today": date.today()}
@@ -142,3 +146,13 @@ def publications(ticker: str, day: date, run_id: RunId):
             raise HTTPException(503, "Источник новостей временно недоступен.")
         return [item for item in items if item.get("source") and (item.get("link") or "").startswith("https://")
                 and abs(date.fromisoformat(item["date"]) - day) <= timedelta(days=1)]
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    return RedirectResponse("/app/")
+
+
+# Serve only the checked-in public release, never the checkout or runtime cache.
+_SITE = Path(__file__).resolve().parents[1] / "frontend" / "site"
+app.mount("/app", StaticFiles(directory=_SITE, html=True), name="web")

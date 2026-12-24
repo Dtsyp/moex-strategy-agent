@@ -48,6 +48,7 @@ import {
   pct,
   price,
   server,
+  renderApp,
   titles,
   type Costs,
   type Draft,
@@ -120,7 +121,7 @@ function App() {
         provider?: string | null
         model: string | null
         today: string
-      }>('/health', { signal, timeout: 20000 })
+      }>('/health?web=1', { signal, timeout: 20000 })
       if (data?.status !== 'ok') throw new Error('Сервер пока не готов')
       return data
     },
@@ -313,6 +314,11 @@ function Workspace({
       parse.mutate(draft?.missing?.includes('check') ? [answer.trim()] : [...history, answer.trim()])
   }
   const err = parse.error || run.error
+  const directLink = renderApp && (
+    <a href={renderApp} target="_blank" rel="noopener noreferrer">
+      Открыть приложение на Render
+    </a>
+  )
   return (
     <>
       <header>
@@ -605,7 +611,13 @@ function Workspace({
                 {ready && model && llm && provider === 'NeuralDeep' && (
                   <small>NeuralDeep получит факты расчёта для выбора темы пояснения.</small>
                 )}
-                {err && <Alert type="error" title={failure(err)} />}
+                {err && (
+                  <Alert
+                    type="error"
+                    title={failure(err)}
+                    description={!offline && axios.isAxiosError(err) && !err.response && directLink}
+                  />
+                )}
                 {!online && !offline && (
                   <small>Сервер запускается. Первый запрос может занять около минуты.</small>
                 )}
@@ -665,6 +677,7 @@ function Workspace({
           <Alert
             type="warning"
             title="Нет связи с сервером. Повторяем подключение автоматически. Введённые данные сохранены на странице."
+            description={directLink}
             action={<Button loading={connecting} onClick={retry}>Подключиться</Button>}
           />
         )}

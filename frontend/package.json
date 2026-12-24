@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "python prepare.py && vite",
     "build": "python prepare.py && tsc --noEmit && vite build",
+    "release": "python prepare.py && tsc --noEmit && vite build --outDir site",
     "preview": "vite preview"
   },
   "dependencies": {

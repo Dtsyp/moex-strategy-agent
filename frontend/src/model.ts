@@ -109,10 +109,13 @@ export type Report = {
   }
 }
 export type News = { source: string; link: string; date: string; title: string }
+const renderOrigin = 'https://moex-strategy-api.onrender.com'
+const isPages = window.location.origin === 'https://dtsyp.github.io'
+export const renderApp = isPages && !import.meta.env.VITE_API_URL ? renderOrigin + '/app/' : null
 export const server = axios.create({
   baseURL:
     import.meta.env.VITE_API_URL ||
-    (import.meta.env.DEV ? 'http://127.0.0.1:8090' : 'https://moex-strategy-api.onrender.com'),
+    (import.meta.env.DEV ? 'http://127.0.0.1:8090' : isPages ? renderOrigin : '/'),
   // Two model attempts of up to 60 seconds, plus quotes and calculation.
   timeout: 180000,
 })
