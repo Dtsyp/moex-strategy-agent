@@ -1,4 +1,4 @@
-"""Оценка парсера на размеченных фразах eval/golden.jsonl и пересказа отчёта моделью.
+"""Оценка парсера на размеченных фразах eval/golden.jsonl и выбора акцента отчёта моделью.
 
 python -m moex_agent.evaluation --mode rules --split test
 python -m moex_agent.evaluation --explain
@@ -71,9 +71,10 @@ def score_case(gold, predicted):
     # Опасно: показали к подтверждению правило, которое пользователь не задавал.
     result["dangerous"] = predicted["status"] == "ready" and not result["correct"]
     # Автосверка остановила правило: верно, если оно действительно было ошибочным.
-    stopped = predicted.get("missing") == ["check"]
-    result["check_caught"] = stopped and predicted["unverified_rule"] != gold.get("rule")
-    result["check_false_alarm"] = stopped and predicted["unverified_rule"] == gold.get("rule")
+    candidate = predicted.get("unverified_rule")
+    stopped = predicted.get("missing") == ["check"] and isinstance(candidate, dict) and bool(candidate)
+    result["check_caught"] = stopped and candidate != gold.get("rule")
+    result["check_false_alarm"] = stopped and candidate == gold.get("rule")
     return result
 
 
@@ -85,6 +86,15 @@ def share(values):
 def counts(values):
     values = list(values)
     return {"n": sum(values), "N": len(values), "pct": share(values)}
+
+
+def model_usage(outputs):
+    """Идентификатор конфигурации сам по себе не подтверждает участие модели."""
+    models = Counter(out["model"] for out in outputs if out.get("model"))
+    providers = Counter(out["response_model"] for out in outputs if out.get("model") and out.get("response_model"))
+    return {"model": next(iter(models)) if len(models) == 1 else None,
+            "models": dict(models), "response_models": dict(providers),
+            "retried": sum(bool(out.get("retried")) for out in outputs)}
 
 
 def evaluate(mode, split, backtests=False):
@@ -105,6 +115,7 @@ def evaluate(mode, split, backtests=False):
                 rows[-1]["backtest"] = check_pipeline(rows[-1])
     ready = [r for r in rows if r["gold_status"] == "ready"]
     eligible = [r for r in rows if r["predicted"]["mode"] == mode
+                and (mode == "rules" or r["predicted"].get("model"))
                 and not r["predicted"].get("llm_error") and r["predicted"]["status"] != "error"]
     latencies = sorted(row["latency_s"] for row in rows)
     confusion = {status: dict(Counter(row["predicted"]["status"] for row in rows if row["gold_status"] == status))
@@ -117,7 +128,8 @@ def evaluate(mode, split, backtests=False):
     summary = {
         "mode": mode, "split": split, "cases": len(rows),
         "as_of": TODAY.isoformat(), "gold_sha256": sha256(GOLDEN.read_bytes()).hexdigest(),
-        "model": llm.model_name() if mode != "rules" else None,
+        "configured_model": llm.model_name() if mode != "rules" else None,
+        **model_usage([row["predicted"] for row in rows]),
         "prompt_template_sha256": sha256(PROMPT.read_bytes()).hexdigest() if mode != "rules" else None,
         "effective_modes": dict(Counter(row["predicted"]["mode"] for row in rows)),
         "llm_failures": sum(bool(r["predicted"].get("llm_error")) or r["predicted"]["status"] == "error" for r in rows),
@@ -190,7 +202,9 @@ def print_summary(summary, rows):
 
 
 def evaluate_explanations():
-    """Доля пересказов модели, прошедших проверку explain.check, и виды нарушений."""
+    """Результат выбора акцента и фактически показанный текст по каждому правилу."""
+    if not llm.configured():
+        raise ValueError("Задайте MOEX_LLM_BASE_URL для оценки с моделью.")
     rows = []
     for line in EXPLAIN_CASES.read_text(encoding="utf-8").splitlines():
         with logs.trace() as run_id:
@@ -201,16 +215,23 @@ def evaluate_explanations():
         started = time.monotonic()
         with logs.trace(run_id):
             out = explain.explain(facts, use_llm=True)
-        rows.append({"run_id": run_id, "rule": facts["rule"], "source": out["source"], "problems": out["problems"],
-                     "text": out.get("rejected") or out["text"], "latency_s": round(time.monotonic() - started, 2)})
-    kinds = defaultdict(int)
-    for row in rows:
-        for problem in {p.split(":")[0] for p in row["problems"]}:
-            kinds[problem] += 1
-    summary = {"cases": len(rows), "model": llm.model_name(), "passed": counts(r["source"] == "llm" for r in rows),
-               "passed_pct": share(r["source"] == "llm" for r in rows),
-               "problem_cases": dict(sorted(kinds.items(), key=lambda item: -item[1])),
-               "mean_latency_s": round(sum(r["latency_s"] for r in rows) / len(rows), 2)}
+        rows.append({"run_id": run_id, "rule": facts["rule"], **out,
+                     "latency_s": round(time.monotonic() - started, 6)})
+    kinds = Counter(problem for row in rows for problem in set(row["problems"]))
+    passed = counts(row["source"] == "llm" and bool(row.get("model")) for row in rows)
+    summary = {
+        "evaluation": "focus_v1", "cases": len(rows), "configured_model": llm.model_name(),
+        **model_usage(rows),
+        "gold_sha256": sha256(EXPLAIN_CASES.read_bytes()).hexdigest(),
+        "prompt_template_sha256": sha256(explain.PROMPT.read_bytes()).hexdigest(),
+        "passed": passed, "passed_pct": passed["pct"],
+        "focus_counts": dict(Counter(row["focus"] for row in rows if row.get("focus"))),
+        "fallbacks": sum(row["fallback"] for row in rows),
+        "errors": sum(not row["text"] for row in rows),
+        "problem_cases": dict(kinds), "retry_problem_cases": dict(Counter(
+            problem for row in rows for problem in set(row["retry_problems"]))),
+        "mean_latency_s": round(sum(row["latency_s"] for row in rows) / len(rows), 6),
+    }
     return summary, rows
 
 
@@ -221,10 +242,10 @@ def save(name, summary, rows):
 
 
 def main():
-    cli = argparse.ArgumentParser(description="Оценка разбора стратегий на golden set и пересказа отчёта")
+    cli = argparse.ArgumentParser(description="Оценка разбора стратегий на golden set и выбора акцента отчёта")
     cli.add_argument("--mode", choices=["rules", "llm", "hybrid"], default="rules")
     cli.add_argument("--split", choices=["dev", "test", "fresh", "exits", "challenge", "holdout", "all"], default="all")
-    cli.add_argument("--explain", action="store_true", help="оценить пересказ отчёта моделью")
+    cli.add_argument("--explain", action="store_true", help="оценить выбор акцента отчёта моделью")
     cli.add_argument("--backtests", action="store_true", help="проверить готовые правила на локальных свечах")
     args = cli.parse_args()
     logs.setup()
@@ -233,11 +254,14 @@ def main():
     if args.explain:
         summary, rows = evaluate_explanations()
         save("explain", summary, rows)
-        print(f"Пересказ отчёта моделью {llm.model_name()}: {summary['cases']} отчётов")
+        print(f"Выбор акцента, настроена модель {llm.model_name()}, отчётов {summary['cases']}")
+        print(f"  Повторы {summary['retried']}, переходы на шаблон {summary['fallbacks']}, без текста {summary['errors']}")
         print(f"  Прошли проверку: {summary['passed_pct']}%")
         for kind, count in summary["problem_cases"].items():
             print(f"  {kind}: {count}")
         print(f"  Среднее время: {summary['mean_latency_s']} с")
+        if summary["errors"] or summary["fallbacks"]:
+            raise SystemExit(1)
         return
     summary, rows = evaluate(args.mode, args.split, args.backtests)
     save(f"{args.mode}-{args.split}", summary, rows)

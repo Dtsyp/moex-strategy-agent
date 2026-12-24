@@ -11,7 +11,7 @@ def check(page):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
-    page.set_default_timeout(110_000)
+    page.set_default_timeout(190_000)
     page.goto(sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:5173/")
 
     def click(label):
@@ -49,6 +49,7 @@ def check(page):
     page.get_by_role("columnheader", name="Причина").wait_for()
     click("События")
     click("Разбор")
+    page.get_by_text("Шаблон по расчётным данным").wait_for()
     click("График")
     select("SBER")
     assert not page.locator(".report").count()

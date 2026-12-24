@@ -42,6 +42,7 @@ import {
   failure,
   makeId,
   modes,
+  parseLabel,
   money,
   num,
   pct,
@@ -168,19 +169,25 @@ function Workspace({
   const spec = strategies[rule.strategy]
   const marketDay = stocks.SBER.last
   const list = Object.entries(stocks).map(([value, s]) => ({ value, label: s.name + ' · ' + value }))
+  // reset() alone does not cancel the callbacks of a pending mutation.
+  const revision = useRef(0)
+  const nextRevision = () => ++revision.current
+  function clearReport() {
+    nextRevision()
+    setReport(undefined)
+    run.reset()
+  }
   function changeRule(v: Rule) {
     setRule(v)
     setTicker(v.ticker)
-    setReport(undefined)
-    run.reset()
+    clearReport()
   }
   function reset() {
     setDraft(undefined)
     setAnswer('')
     setHistory([])
-    setReport(undefined)
+    clearReport()
     setId(makeId())
-    run.reset()
     parse.reset()
   }
   function input(value: string) {
@@ -198,15 +205,17 @@ function Workspace({
     setTicker(['SBER', 'LKOH', 'GAZP', 'GMKN', 'YDEX'][Object.keys(examples).indexOf(kind)])
   }
   const parse = useMutation({
+    onMutate: nextRevision,
     mutationFn: async (turns: string[]) =>
       (
         await server.post<Draft>('/v1/parse', {
           history: turns,
-          mode: model ? mode : 'rules',
+          mode: model || !online ? mode : 'rules',
           run_id: id,
         })
       ).data,
-    onSuccess: (data, turns) => {
+    onSuccess: (data, turns, current) => {
+      if (current !== revision.current || data.run_id !== id) return
       setHistory(turns)
       setDraft(data)
       setAnswer('')
@@ -215,6 +224,7 @@ function Workspace({
     },
   })
   const run = useMutation({
+    onMutate: nextRevision,
     mutationFn: async () =>
       (
         await server.post<Report>('/v1/backtest', {
@@ -226,7 +236,8 @@ function Workspace({
           use_llm: !!model && llm,
         })
       ).data,
-    onSuccess: (r) => {
+    onSuccess: (r, _, current) => {
+      if (current !== revision.current || r.run_id !== id) return
       if (r.verification.status !== 'passed') return
       setReport(r)
       const next = [
@@ -427,9 +438,6 @@ function Workspace({
                       {draft?.notes?.map((t) => (
                         <p key={t}>{t}</p>
                       ))}
-                      {draft?.llm_error && (
-                        <Alert type="warning" title="Модель недоступна, использованы правила" />
-                      )}
                       <Button icon={<EditOutlined />} onClick={() => edit(rule)}>
                         Изменить параметры
                       </Button>
@@ -558,8 +566,7 @@ function Workspace({
                     checked={dividends}
                     onChange={(next) => {
                       setDividends(next)
-                      setReport(undefined)
-                      run.reset()
+                      clearReport()
                     }}
                   />
                 </label>
@@ -574,7 +581,7 @@ function Workspace({
                     icon={<PlayCircleOutlined />}
                     loading={run.isPending}
                     onClick={() => {
-                      setReport(undefined)
+                      clearReport()
                       run.mutate()
                     }}
                   >
@@ -596,8 +603,12 @@ function Workspace({
                   </Button>
                 )}
                 <small>
-                  {manual ? 'Ручной ввод' : modes[draft?.mode || (model ? mode : 'rules')]} · Дневные
-                  свечи · {dividends ? 'Без налогов и реинвестирования' : 'Без дивидендов'}
+                  {manual
+                    ? 'Ручной ввод'
+                    : draft
+                      ? parseLabel(draft)
+                      : 'Выбрано · ' + modes[model || !online ? mode : 'rules']}
+                  {' · '}Дневные свечи · {dividends ? 'Без налогов и реинвестирования' : 'Без дивидендов'}
                 </small>
               </div>
             </ConfigProvider>
@@ -651,7 +662,7 @@ function Workspace({
                 key={t}
                 disabled={busy}
                 onClick={() => {
-                  setReport(undefined)
+                  clearReport()
                   selectChart(t)
                   reportEl.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
                 }}
@@ -674,7 +685,7 @@ function Workspace({
         <footer className="flex">
           <span>Исторический расчёт. Не является инвестиционной рекомендацией.</span>
           <span>
-            {!online && !offline && <LoadingOutlined />} {model || 'Разбор по правилам'}{' '}
+            {!online && !offline && <LoadingOutlined />} {model ? 'Настроена модель ' + model : online ? 'Модель не настроена' : ''}{' '}
             {draft && <Tooltip title={id}>· ID {id.slice(0, 8)}</Tooltip>}
           </span>
         </footer>
@@ -745,7 +756,7 @@ function Workspace({
               onChange={(n) => {
                 if (n != null) {
                   setCosts({ ...costs, [k]: n / (k === 'cash' ? 1 : 100) })
-                  setReport(undefined)
+                  clearReport()
                 }
               }}
             />
@@ -769,12 +780,12 @@ function Workspace({
               />
             </label>
             <label className="flex setting">
-              Пояснение модели
+              Модель выбирает тему пояснения
               <Switch
                 checked={llm}
                 onChange={(v) => {
                   setLlm(v)
-                  setReport(undefined)
+                  clearReport()
                 }}
               />
             </label>
@@ -785,7 +796,7 @@ function Workspace({
           onClick={() => {
             setCosts(costDefault)
             setDividends(true)
-            setReport(undefined)
+            clearReport()
           }}
         >
           Вернуть стандартные условия

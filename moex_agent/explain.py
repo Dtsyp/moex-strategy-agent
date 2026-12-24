@@ -1,7 +1,6 @@
-"""Объяснение результата словами: шаблон по фактам или LLM с проверкой текста."""
+"""Модель выбирает акцент отчёта. Все предложения строятся из проверенных фактов."""
 
 import json
-import logging
 import re
 from pathlib import Path
 
@@ -9,12 +8,16 @@ from . import logs, llm
 from .parser import MONTHS, month_index
 from .strategies import STOP_KEYS, count, describe, plural, sessions
 
-log = logging.getLogger(__name__)
-
 PROMPT = Path(__file__).resolve().parents[1] / "prompts" / "explain.txt"
 DISCLAIMER = "Это расчёт на истории, а не инвестиционная рекомендация."
-SCHEMA = {"type": "object", "properties": {"text": {"type": "string"}},
-          "required": ["text"], "additionalProperties": False}
+FOCUS = {
+    "comparison": "Итоговая доходность по сравнению с удержанием",
+    "drawdown": "Глубина просадки и восстановление капитала",
+    "lag": "Когда удержание сильнее всего улучшило результат относительно стратегии",
+    "whipsaw": "Короткие сделки с убытком",
+    "exposure": "Время в позиции и число сделок",
+    "dividends": "Дивидендный доход по двум вариантам",
+}
 CAUSAL = re.compile(r"из-за|поэтому|вызва\w*|привел\w*|привёл\w*|причин\w*|благодаря|повлия\w*|"
                     r"в результате|на фоне|спровоцир\w*", re.IGNORECASE)
 ADVICE = re.compile(r"рекоменд\w*|советую|стоит (?:купить|продать|вложить)|покупайте|продавайте|"
@@ -35,10 +38,17 @@ def pct(value, sign=False):
 
 
 def facts_for_model(facts):
-    """Факты с округлёнными числами: модель переписывает их, а не пересчитывает."""
+    """Передаём краткие факты без заголовков, ссылок и текста из внешних источников."""
     s, b = facts["strategy"], facts["buy_hold"]
     one = lambda value: None if value is None else round(value, 1)
+    available = ["comparison"]
+    available.extend(spot["kind"] for spot in facts["weak_spots"] if spot["kind"] in {"drawdown", "lag", "whipsaw"})
+    if s["exposure_pct"] < 100:
+        available.append("exposure")
+    if facts.get("dividends"):
+        available.append("dividends")
     return {
+        "available_focus": available,
         "rule": describe(facts["rule"]),
         "period": [facts["first_session"], facts["last_session"]], "sessions": facts["sessions"],
         "strategy": {"return_pct": one(s["return_pct"]), "max_drawdown_pct": one(s["max_drawdown_pct"]),
@@ -46,19 +56,26 @@ def facts_for_model(facts):
                      "win_rate_pct": one(s["win_rate_pct"])},
         "buy_hold": {"return_pct": one(b["return_pct"]), "max_drawdown_pct": one(b["max_drawdown_pct"])},
         "comparison": comparison(facts["difference_pp"]),
+        "difference_pp": one(facts["difference_pp"]),
+        "drawdown_difference_pp": one(s["max_drawdown_pct"] - b["max_drawdown_pct"]),
+        "out_of_market_pct": one(100 - s["exposure_pct"]),
+        "dividends": facts.get("dividends", False),
         **({"gross_dividends_rub_without_reinvestment": {
             "strategy": one(s["dividend_income"]), "buy_hold": one(b["dividend_income"])
         }} if facts.get("dividends") else {}),
-        **({"trades_by_exit_reason": facts["exit_counts"]} if "exit_counts" in facts else {}),
+        **({"trades_by_exit_reason": facts["exit_counts"], "exit_summary": exit_line(facts["rule"], facts["exit_counts"])}
+           if "exit_counts" in facts else {}),
         "weak_spots": [{key: one(value) if isinstance(value, float) else value for key, value in spot.items()}
                        for spot in facts["weak_spots"]],
-        "large_moves": [{"date": move["date"], "move_pct": one(move["move_pct"]), "in_market": move["in_market"],
-                         "headlines_nearby": [item["title"] for item in move.get("news") or []]}
+        "large_moves": [{"date": move["date"], "move_pct": one(move["move_pct"]), "in_market": move["in_market"]}
                         for move in facts["moves"]],
     }
 
 
 def comparison(difference):
+    if 0 < abs(difference) < 0.05:
+        direction = "выше" if difference > 0 else "ниже"
+        return f"доходность стратегии {direction} доходности удержания менее чем на 0,1 п.п."
     if difference > 0:
         return f"стратегия лучше удержания на {num(difference)} п.п."
     if difference < 0:
@@ -68,7 +85,16 @@ def comparison(difference):
 
 def check(text, model_input, difference):
     """Список нарушений: числа и даты не из фактов, перепутано сравнение, причинность, советы."""
-    problems = [] if DISCLAIMER in text else ["нет оговорки про историю"]
+    # Для полных отчётов проверяем точное соответствие полей, знаков и дат.
+    # Старые проверки отдельных предложений оставлены для диагностики.
+    date_note = SPELLED_DATE.search(text) and "%" not in text and not NUMBER.search(SPELLED_DATE.sub("", text))
+    if "available_focus" in model_input and not date_note:
+        if any(text == _render(model_input, focus) for focus in [None, *model_input["available_focus"]]):
+            return []
+        problems = ["текст не совпадает с фактами отчёта"]
+    else:
+        problems = []
+    problems += [] if DISCLAIMER in text else ["нет оговорки про историю"]
     text = text.replace(DISCLAIMER, " ")
     source = json.dumps(model_input, ensure_ascii=False)
     allowed_dates = set(ISO_DATE.findall(source))
@@ -110,77 +136,114 @@ def exit_line(rule, counts):
     return "Как закрылись сделки: " + ", ".join(parts) + "."
 
 
-def template(facts):
-    s, b = facts["strategy"], facts["buy_hold"]
-    diff = facts["difference_pp"]
-    relation = (f"лучше удержания на {num(diff)} п.п." if diff > 0 else
-                f"хуже удержания на {num(-diff)} п.п." if diff < 0 else "сработала так же, как удержание.")
-    lines = [
-        f"С {facts['first_session']} по {facts['last_session']} ({sessions(facts['sessions'])}) стратегия "
-        f"дала {pct(s['return_pct'], True)}, удержание акции дало {pct(b['return_pct'], True)}. "
-        f"Стратегия {relation}",
-        f"Худшая просадка стратегии {pct(s['max_drawdown_pct'])}, у удержания {pct(b['max_drawdown_pct'])}. "
-        f"В акции стратегия была {pct(s['exposure_pct'])} времени, сделок {s['trades']}"
-        + (f", прибыльных {pct(s['win_rate_pct'])}." if s["win_rate_pct"] is not None else "."),
-    ]
-    if facts.get("dividends"):
-        lines.append(f"В результат включены дивиденды без налогов и реинвестирования. "
-                     f"По стратегии начислено {num(s['dividend_income'])} ₽, "
-                     f"при удержании {num(b['dividend_income'])} ₽.")
-    if "exit_counts" in facts:
-        lines.append(exit_line(facts["rule"], facts["exit_counts"]))
-    for spot in facts["weak_spots"]:
-        if spot["kind"] == "drawdown":
+def _render(data, focus=None):
+    """Перенести выбранный разбор в начало, сохраняя все обязательные разделы."""
+    s, b = data["strategy"], data["buy_hold"]
+    first, last = data["period"]
+    comparison_line = data["comparison"].capitalize()
+    sections = {
+        "comparison": (
+            f"С {first} по {last} ({sessions(data['sessions'])}) стратегия дала {pct(s['return_pct'], True)}, "
+            f"удержание акции дало {pct(b['return_pct'], True)}. {comparison_line}"
+            + ("" if comparison_line.endswith(".") else ".")
+        ),
+        "risk": (f"Максимальная просадка стратегии {pct(s['max_drawdown_pct'])}, "
+                 f"у удержания {pct(b['max_drawdown_pct'])}."),
+        "exposure": (
+            f"Позиция была открыта в {pct(s['time_in_market_pct'])} торговых сессий. Сделок {s['trades']}."
+            + (f" Среди закрытых сделок прибыльных {pct(s['win_rate_pct'])}." if s["win_rate_pct"] is not None else "")
+        ),
+        "dividends": "Дивиденды не учитывались.",
+    }
+    if data["dividends"]:
+        income = data["gross_dividends_rub_without_reinvestment"]
+        sections["dividends"] = (
+            f"В результат включены дивиденды без налогов и реинвестирования. "
+            f"По стратегии начислено {num(income['strategy'])} ₽, при удержании {num(income['buy_hold'])} ₽."
+        )
+    if "exit_summary" in data:
+        sections["exits"] = data["exit_summary"]
+    for spot in data["weak_spots"]:
+        kind = spot["kind"]
+        if kind == "drawdown":
             recovery = f"восстановился к {spot['recovery']}" if spot["recovery"] else "до конца периода не восстановился"
-            lines.append(f"Самая глубокая просадка: с {spot['start']} по {spot['end']} капитал упал на "
-                         f"{pct(spot['depth_pct'])} и {recovery}.")
-        elif spot["kind"] == "lag":
-            lines.append(f"Сильнее всего стратегия отставала с {spot['start']} по {spot['end']}. За этот период удержание дало "
-                         f"{pct(spot['buy_hold_pct'], True)}, стратегия {pct(spot['strategy_pct'], True)}.")
-        else:
+            sections[kind] = (f"С {spot['start']} по {spot['end']} капитал стратегии упал на "
+                              f"{pct(spot['depth_pct'])} и {recovery}. Это была самая глубокая просадка.")
+        elif kind == "lag":
+            sections[kind] = (
+                f"С {spot['start']} по {spot['end']} разница капиталов сильнее всего изменилась в пользу удержания "
+                f"({num(spot['growth_pp'])} п.п. от начального капитала). "
+                f"За этот период удержание дало {pct(spot['buy_hold_pct'], True)}, "
+                f"стратегия {pct(spot['strategy_pct'], True)}."
+            )
+        elif kind == "whipsaw":
             closed = count(spot["closed"], "сделки", "сделок", "сделок")
             verb = plural(spot["count"], "закрылась", "закрылись", "закрылись")
-            lines.append(f"Пила: {spot['count']} из {closed} {verb} с убытком быстрее чем за "
-                         f"{sessions(spot['sessions'])}. Правило часто покупает и вскоре продаёт.")
-    if facts["moves"]:
+            sections[kind] = (f"{spot['count']} из {closed} {verb} с убытком "
+                              f"не более чем за {sessions(spot['sessions'])}.")
+    if data["large_moves"]:
         parts = [f"{move['date']} ({pct(move['move_pct'], True)}, "
-                 f"{'акция была куплена' if move['in_market'] else 'акции не было в позиции'})"
-                 for move in facts["moves"][:3]]
-        lines.append("Самые сильные дневные движения: " + "; ".join(parts) + ". Заголовки новостей рядом с "
-                     "этими датами показаны как контекст: совпадение по времени не доказывает связь.")
-    lines.append(DISCLAIMER)
-    return "\n\n".join(lines)
+                 f"{'позиция открыта' if move['in_market'] else 'позиции нет'})"
+                 for move in data["large_moves"][:3]]
+        sections["moves"] = "Крупнейшие дневные изменения цены и позиция на закрытии — " + ", ".join(parts) + "."
+    lead = []
+    if focus:
+        emphasis = sections.pop(focus)
+        if focus in {"comparison", "drawdown"}:
+            risk = data["drawdown_difference_pp"]
+            if risk:
+                emphasis += (f" Просадка стратегии оказалась на {num(abs(risk))} п.п. "
+                             f"{'глубже' if risk > 0 else 'меньше'}, чем при удержании.")
+        elif focus == "exposure":
+            emphasis += f" В {pct(data['out_of_market_pct'])} сессий на закрытии позиции не было."
+        elif focus == "whipsaw":
+            spot = next(spot for spot in data["weak_spots"] if spot["kind"] == focus)
+            emphasis += f" Это {pct(100 * spot['count'] / spot['closed'])} всех закрытых сделок."
+        lead.append(FOCUS[focus] + ". " + emphasis)
+    return "\n\n".join([*lead, *sections.values(), DISCLAIMER])
+
+
+def template(facts):
+    return _render(facts_for_model(facts))
 
 
 @logs.stage("explain")
 def explain(facts, use_llm=False):
-    """{"text", "source": template|llm, "problems"}: при нарушениях в ответе модели - шаблон.
-
-    Шаблон проходит ту же проверку: если он нарушил её, text = None, и вывод не показывается.
-    """
-    model_input = facts_for_model(facts)
+    """source=llm означает принятый выбор акцента. Текст формирует только сервер."""
+    data = facts_for_model(facts)
     fallback = template(facts)
-    broken = check(fallback, model_input, facts["difference_pp"])
-    if broken:
-        log.error("шаблонный вывод не прошёл проверку: %s", broken)
-        return {"text": None, "source": "template", "problems": broken}
-    if not use_llm or not llm.configured():
-        return {"text": fallback, "source": "template", "problems": []}
-    system = PROMPT.read_text(encoding="utf-8").replace("{disclaimer}", DISCLAIMER)
-    retried, first_problems = False, []
-    for attempt in range(2):
-        payload = model_input if attempt == 0 else {"факты": model_input, "ошибки_прошлой_попытки": first_problems}
+    result = {"source": "template", "text": fallback, "fallback": bool(use_llm),
+              "retried": False, "problems": [], "retry_problems": []}
+    if fallback != _render(data) or check(fallback, data, facts["difference_pp"]):
+        return {**result, "text": None, "fallback": False, "problems": ["Ошибка проверки шаблона"]}
+    if not use_llm:
+        return result
+    if not llm.configured():
+        return {**result, "problems": ["Модель не настроена"]}
+
+    schema = {"type": "object", "properties": {"focus": {"type": "string", "enum": data["available_focus"]}},
+              "required": ["focus"], "additionalProperties": False}
+    system = PROMPT.read_text(encoding="utf-8")
+    for attempt in (1, 2):
+        payload = data if attempt == 1 else {**data, "errors": result["retry_problems"]}
         try:
-            answer = llm.chat_json(system, json.dumps(payload, ensure_ascii=False), SCHEMA, "explain", max_tokens=600,
-                                   attempt=attempt + 1)
-            text = answer["text"].strip()
-        except (llm.LLMError, KeyError, AttributeError) as exc:
-            return {"text": fallback, "source": "template", "problems": [str(exc)], "retried": retried}
-        problems = check(text, model_input, facts["difference_pp"])
-        if not problems:
-            return {"text": text, "source": "llm", "problems": [], "retried": retried, "retry_problems": first_problems}
-        if attempt == 0:
-            retried, first_problems = True, problems
-            log.warning("Повтор объяснения, ошибок: %d", len(problems))
-    return {"text": fallback, "source": "template", "problems": problems, "rejected": text,
-            "retried": retried, "retry_problems": first_problems}
+            answer = llm.chat_json(system, json.dumps(payload, ensure_ascii=False), schema, "explain",
+                                   max_tokens=64, attempt=attempt)
+            if not isinstance(answer, dict) or set(answer) != {"focus"} or answer["focus"] not in data["available_focus"]:
+                raise llm.InvalidResponse("focus")
+        except llm.InvalidResponse:
+            problems = ["Недопустимый выбор акцента"]
+            if attempt == 1:
+                result.update(retried=True, retry_problems=problems)
+                continue
+            return {**result, "problems": problems}
+        except llm.LLMError:
+            return {**result, "problems": ["Ошибка обращения к модели"]}
+        focus = answer["focus"]
+        text = _render(data, focus)
+        if check(text, data, facts["difference_pp"]):
+            return {**result, "problems": ["Ошибка проверки пояснения"]}
+        result.update(text=text, source="llm", model=llm.model_name(), focus=focus, fallback=False)
+        if response_model := getattr(answer, "response_model", None):
+            result["response_model"] = response_model
+        return result

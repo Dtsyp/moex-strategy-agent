@@ -26,7 +26,12 @@ export type Bar = {
   volume: number
 }
 export type Costs = { cash: number; fee: number; slippage: number }
-export type Draft = {
+type Inference = {
+  model?: string
+  response_model?: string
+  retried?: boolean
+}
+export type Draft = Inference & {
   include_dividends?: boolean
   run_id: string
   status: 'ready' | 'clarify' | 'unsupported' | 'error'
@@ -85,7 +90,12 @@ export type Report = {
   strategy: Portfolio
   buy_hold: Portfolio
   cached_until: string
-  explanation: { source: string; text: string | null }
+  explanation: Inference & {
+    source: string
+    text: string | null
+    focus?: string
+    fallback?: boolean
+  }
   verification: { status: string; checks: { name: string; ok: boolean }[]; warnings: string[] }
   facts: {
     dividends_until?: string
@@ -102,7 +112,8 @@ export const server = axios.create({
   baseURL:
     import.meta.env.VITE_API_URL ||
     (import.meta.env.DEV ? 'http://127.0.0.1:8090' : 'https://moex-strategy-api.onrender.com'),
-  timeout: 100000,
+  // Two model attempts of up to 60 seconds, plus quotes and calculation.
+  timeout: 180000,
 })
 export const num = (n: number | null, d = 2) =>
   n == null ? '—' : n.toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d })
@@ -140,6 +151,50 @@ export const titles: Record<string, string> = {
 }
 export const modes: Record<string, string> = {
   rules: 'Правила',
-  hybrid: 'Правила + LLM',
+  hybrid: 'LLM + правила',
   llm: 'LLM с проверкой',
+}
+
+function attribution(result: Inference) {
+  return [
+    result.model && 'Запрошенная модель — ' + result.model,
+    result.response_model && 'ID модели в ответе — ' + result.response_model,
+    result.retried && 'Повторный запрос',
+  ].filter(Boolean)
+}
+
+export function parseLabel(draft: Draft) {
+  const parts = [modes[draft.mode] || 'Режим не указан']
+  if (draft.mode === 'rules') {
+    if (draft.llm_error) parts.push('Резервный разбор после ошибки модели')
+    else if (!draft.model) parts.push('Без вызова модели')
+  } else if (draft.llm_error || draft.status === 'error') {
+    parts.push('Ошибка модели')
+  } else if (!draft.model) {
+    parts.push('Вызов модели не подтверждён')
+  }
+  return [...parts, ...attribution(draft)].join(' · ')
+}
+
+const topics: Record<string, string> = {
+  comparison: 'сравнение с удержанием',
+  drawdown: 'просадка',
+  lag: 'отставание от удержания',
+  whipsaw: 'короткие сделки с убытком',
+  exposure: 'время в позиции',
+  dividends: 'дивиденды',
+}
+
+export function explanationLabel(result: Report['explanation']) {
+  if (!result.text) return 'Пояснение недоступно'
+  let title = 'Шаблон по расчётным данным'
+  if (result.source === 'llm') {
+    const topic = result.focus && topics[result.focus]
+    title = topic
+      ? 'Модель выбрала тему «' + topic + '». Текст составлен по расчётным данным'
+      : 'Источник пояснения — LLM'
+  } else if (result.fallback) {
+    title = 'Выбор темы недоступен. Показан резервный шаблон'
+  }
+  return [title, ...attribution(result)].join(' · ')
 }

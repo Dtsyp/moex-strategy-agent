@@ -119,8 +119,10 @@ def calculate(request: Calculation):
             if result["verification"]["status"] != "passed":
                 raise HTTPException(409, "Независимая сверка не пройдена. Отчёт заблокирован.")
             message = explain.explain(result["facts"], use_llm=request.use_llm)
+            # Only validated report text and attribution, never raw replies or diagnostics.
+            public = ("text", "source", "focus", "model", "response_model", "fallback", "retried")
             return {**result, "run_id": request.run_id, "description": describe(rule),
-                    "explanation": {"text": message["text"], "source": message["source"]},
+                    "explanation": {key: message[key] for key in public if key in message},
                     "cached_until": rows[-1]["date"]}
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc

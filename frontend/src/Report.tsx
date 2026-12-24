@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Alert, Button, Collapse, Table, Tabs } from 'antd'
 import { DownloadOutlined, SafetyCertificateOutlined } from '@ant-design/icons'
-import { dt, money, pct, price, server, num, type Report, type News } from './model'
+import { dt, explanationLabel, money, pct, price, server, num, type Report, type News } from './model'
 import { ResultChart } from './Chart'
 
 function Publications({ ticker, date, id }: { ticker: string; date: string; id: string }) {
@@ -268,9 +268,7 @@ export default function Results({ result: r }: { result: Report }) {
             label: 'Разбор',
             children: (
               <>
-                <b>
-                  {r.explanation.source === 'llm' ? 'Пояснение модели' : 'Пояснение по расчётным данным'}
-                </b>
+                <b className="attribution">{explanationLabel(r.explanation)}</b>
                 <p className="text">{r.explanation.text || 'Пояснение не прошло проверку.'}</p>
               </>
             ),
