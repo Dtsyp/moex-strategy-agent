@@ -8,7 +8,15 @@ export type Spec = {
   params: Record<string, { label: string; low: number; high: number; default: number }>
   defaults: Record<string, number | string>
 }
-export type Market = { stocks: Record<string, Stock>; strategies: Record<string, Spec> }
+export type Market = { stocks: Record<string, Stock>; strategies: Record<string, Spec>; runtime?: unknown }
+type Runtime = { status: 'ok'; model: string | null; provider: string | null }
+export function isRuntime(value: unknown): value is Runtime {
+  if (!value || typeof value !== 'object') return false
+  const r = value as Partial<Runtime>
+  return r.status === 'ok' &&
+    (r.model === null || (typeof r.model === 'string' && r.model.length > 0)) &&
+    (r.provider === null || typeof r.provider === 'string')
+}
 export type Rule = {
   ticker: string
   start: string
@@ -126,13 +134,23 @@ export const money = (n: number) => num(n, 0) + ' ₽'
 export const pct = (n: number | null) => (n == null ? '—' : (n > 0 ? '+' : '') + num(n) + '%')
 export const dt = (day: string) => dayjs(day).format('DD.MM.YYYY')
 export const makeId = () => crypto.randomUUID().replaceAll('-', '')
+export function connectionError(e: unknown, path: string) {
+  let reason = 'неверный формат ответа'
+  if (axios.isAxiosError(e)) {
+    if (e.response) reason = 'HTTP ' + e.response.status
+    else if (e.code === 'ECONNABORTED' || e.code === 'ETIMEDOUT') reason = 'истекло время ожидания'
+    else reason = navigator.onLine ? 'браузер не получил ответ' : 'браузер вне сети'
+    if (e.code && /^[A-Z0-9_]{1,32}$/.test(e.code)) reason += ' (' + e.code + ')'
+  }
+  return path + ' · ' + reason
+}
 export const failure = (e: unknown) => {
   const detail = axios.isAxiosError(e) ? e.response?.data?.detail : null
   return typeof detail === 'string'
     ? detail
     : detail
       ? 'Проверьте параметры правила и диапазоны значений.'
-      : 'Сервер расчёта не ответил. Повторите запрос чуть позже.'
+      : connectionError(e, axios.isAxiosError(e) && e.config?.url === '/v1/parse' ? '/v1/parse' : '/v1/backtest')
 }
 export async function snapshot(ticker: string): Promise<Bar[]> {
   const { data } = await axios.get<string>('./data/' + ticker + '.csv', { responseType: 'text' })

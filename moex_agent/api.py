@@ -1,5 +1,6 @@
 """HTTP interface to the same parser, ledger and independent checks as the CLI."""
 
+import json
 import os
 from datetime import date, timedelta
 from pathlib import Path
@@ -82,6 +83,7 @@ def refresh(ticker, end):
         return rows
 
 
+@app.get("/v1/runtime")
 @app.get("/health")
 def health(response: Response):
     response.headers["Cache-Control"] = "no-store"
@@ -155,4 +157,13 @@ def home():
 
 # Serve only the checked-in public release, never the checkout or runtime cache.
 _SITE = Path(__file__).resolve().parents[1] / "frontend" / "site"
+_MARKET = json.loads((_SITE / "market.json").read_text(encoding="utf-8"))
+
+
+@app.get("/app/market.json", include_in_schema=False)
+def market(response: Response):
+    # Same-origin clients receive the live public configuration with their first API response.
+    return {**_MARKET, "runtime": health(response)}
+
+
 app.mount("/app", StaticFiles(directory=_SITE, html=True), name="web")

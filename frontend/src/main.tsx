@@ -49,6 +49,8 @@ import {
   price,
   server,
   renderApp,
+  isRuntime,
+  connectionError,
   titles,
   type Costs,
   type Draft,
@@ -108,22 +110,50 @@ const labels: Record<string, string> = {
 }
 
 function App() {
-  const { data, error } = useQuery({
+  const { data, error, refetch, isFetching } = useQuery({
     queryKey: ['market'],
-    queryFn: async () => (await axios.get<Market>('./market.json')).data,
+    queryFn: async () => {
+      const { data } = await axios.get<Market>('./market.json', { timeout: 20000 })
+      if (!data?.stocks?.SBER?.prices?.length || !data?.strategies?.price_ma?.defaults)
+        throw new Error('Invalid market')
+      return data
+    },
     staleTime: Infinity,
   })
+  if (error)
+    return (
+      <Alert
+        type="error"
+        title="Не удалось загрузить справочник акций."
+        description={connectionError(error, './market.json')}
+        action={<Button loading={isFetching} onClick={() => refetch()}>Повторить загрузку</Button>}
+      />
+    )
+  if (!data)
+    return (
+      <div className="waiting">
+        <Spin size="large" />
+      </div>
+    )
+  return <Connected market={data} />
+}
+
+function Connected({ market }: { market: Market }) {
+  // A static mirror or a custom API must establish its own connection.
+  const embedded = server.defaults.baseURL === '/' && isRuntime(market.runtime)
+    ? market.runtime
+    : undefined
+  const path = embedded ? './market.json' : '/v1/runtime'
   const api = useQuery({
-    queryKey: ['health'],
-    queryFn: async ({ signal }) => {
-      const { data } = await server.get<{
-        status: string
-        provider?: string | null
-        model: string | null
-        today: string
-      }>('/health?web=1', { signal, timeout: 20000 })
-      if (data?.status !== 'ok') throw new Error('Сервер пока не готов')
-      return data
+    queryKey: ['runtime', path],
+    initialData: embedded,
+    networkMode: 'always',
+    queryFn: async () => {
+      const config = embedded
+        ? (await axios.get<Market>(path, { timeout: 20000 })).data?.runtime
+        : (await server.get<unknown>(path, { timeout: 20000 })).data
+      if (!isRuntime(config)) throw new Error('Invalid runtime')
+      return config
     },
     staleTime: 60000,
     retry: false,
@@ -131,23 +161,15 @@ function App() {
     refetchOnReconnect: 'always',
     refetchOnWindowFocus: true,
   })
-  if (error)
-    return <Alert type="error" title="Не удалось загрузить справочник акций. Обновите страницу." />
-  if (!data)
-    return (
-      <div className="waiting">
-        <Spin size="large" />
-      </div>
-    )
   return (
     <Workspace
-      market={data}
+      market={market}
       model={api.isSuccess ? api.data.model : null}
       provider={api.data?.provider}
       connecting={api.isFetching}
       online={api.isSuccess}
       retry={() => api.refetch()}
-      offline={api.isError}
+      offline={api.isError ? connectionError(api.error, path) : null}
     />
   )
 }
@@ -165,7 +187,7 @@ function Workspace({
   provider?: string | null
   connecting: boolean
   online: boolean
-  offline: boolean
+  offline: string | null
   retry: () => void
 }) {
   const { stocks, strategies } = market
@@ -677,7 +699,7 @@ function Workspace({
           <Alert
             type="warning"
             title="Нет связи с сервером. Повторяем подключение автоматически. Введённые данные сохранены на странице."
-            description={directLink}
+            description={<>{offline} {directLink}</>}
             action={<Button loading={connecting} onClick={retry}>Подключиться</Button>}
           />
         )}
