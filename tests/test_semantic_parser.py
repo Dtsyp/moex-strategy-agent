@@ -183,3 +183,21 @@ def test_supported_comparisons_and_crosses(mode, condition, strategy):
         result = parser.parse([f"Сбер, покупаю когда {condition}, за 2025"], mode, TODAY)
     assert result["rule"]["strategy"] == strategy and result["rule"]["params"] == {**params, "ma": "sma"}
     assert result["mode"] == mode and model.call_count == int(mode != "rules")
+
+
+@pytest.mark.parametrize("mode", ["rules", "llm", "hybrid"])
+@pytest.mark.parametrize("condition", [
+    "SMA 20 и SMA 50 ниже цены",
+    "SMA 20 ниже цены и SMA 50 ниже цены",
+    "SMA 20 < close, SMA 50 < close",
+    "EMA 20 и 50 ниже, чем рыночная цена",
+    "цена закрытия выше SMA 20 и цена закрытия выше SMA 50",
+    "close > SMA 20 и close > SMA 50",
+])
+def test_price_on_either_side_is_not_a_two_average_cross(mode, condition):
+    answer = dict(BASE, strategy="ma_cross", params={"fast": 20, "slow": 50},
+                  start="2025-01-01", end="2025-12-31")
+    with patch.object(llm, "chat_json", return_value=answer) as model:
+        result = parser.parse([f"Сбер, покупаю когда {condition}, за 2025"], mode, TODAY)
+    assert result["status"] == "clarify" and result["missing"] == ["strategy"]
+    assert "rule" not in result and not model.called

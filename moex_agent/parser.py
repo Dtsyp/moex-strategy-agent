@@ -397,8 +397,7 @@ def extract_rules(raw, today):
         return {"unsupported": problem}
     kind, params = extract_strategy(rest)
     if kind == "ma_cross":
-        if (semantic.compares_multiple_averages(rest) or semantic.PRICE_CROSS.search(rest)
-                or re.search(r"\bцен[ауыеой]+\s*(?:выше|ниже|[<>])", rest)):
+        if semantic.compares_multiple_averages(rest) or semantic.PRICE_CROSS.search(rest):
             return {**draft, "needs_strategy": True}
         if len(re.findall(r"(?:выше|ниже|[<>])\s*(?:[es]?ma|средн)", rest)) >= 2 and not re.search(
                 r"(?:[es]?ma\s*\(?\d+\)?|средн\w*|\bбыстр\w*)\s*(?:выше|ниже|[<>])", rest):

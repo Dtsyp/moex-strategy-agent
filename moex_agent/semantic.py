@@ -47,11 +47,17 @@ def _operands(left, right, direction):
 
 
 def compares_multiple_averages(text):
-    """«Выше SMA 20 и 50» не задаёт отношение двух средних друг к другу."""
+    """Различить «A выше Б» и сравнения двух средних с одной ценой."""
     for relation in RELATION.finditer(text):
         if relation.group().endswith(("вверх", "вниз")):
             continue
-        clause = re.split(r"[,.;!?]", text[relation.end():], maxsplit=1)[0]
+        # Цена бывает по обе стороны знака, в том числе в двух отдельных
+        # условиях «SMA 20 ниже цены и SMA 50 ниже цены».
+        left, right = text[:relation.start()], text[relation.end():]
+        if (re.search(r"\b" + PRICE + r"(?:\s+(?:стал|оказал|поднял|опустил|наход|торгу)\w*)?\s*$", left)
+                or re.match(r"\s*" + PRICE, right)):
+            return True
+        clause = re.split(r"[,.;!?]", right, maxsplit=1)[0]
         operands = RELATION.split(clause, maxsplit=1)[0]
         pair = re.split(r"\bи\b|/", operands, maxsplit=1)
         if len(pair) == 2 and re.search(MA, operands) and all(re.search(r"\d", part) for part in pair):
