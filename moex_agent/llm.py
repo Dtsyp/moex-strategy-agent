@@ -9,6 +9,7 @@ import time
 from hashlib import sha256
 from http.client import HTTPException
 from urllib import request
+from urllib.error import HTTPError
 
 from .logs import journal
 
@@ -38,12 +39,34 @@ class ModelAnswer(dict):
         self.response_model = response_model
 
 
+NEURALDEEP_URL = "https://api.neuraldeep.ru/v1"
+NEURALDEEP_MODEL = "qwen4-35b-a3b-noreason"
+
+
+def endpoint():
+    """Явный адрес сохраняет выбор LM Studio и других OpenAI-совместимых серверов."""
+    explicit = os.environ.get("MOEX_LLM_BASE_URL", "").strip().rstrip("/")
+    if explicit:
+        return explicit
+    return NEURALDEEP_URL if os.environ.get("NEURALDEEP_API_KEY", "").strip() else ""
+
+
 def configured():
-    return bool(os.environ.get("MOEX_LLM_BASE_URL", "").strip())
+    return bool(endpoint())
 
 
 def model_name():
-    return os.environ.get("MOEX_LLM_MODEL", "qwen2.5:3b")
+    default = NEURALDEEP_MODEL if endpoint() == NEURALDEEP_URL else "qwen2.5:3b"
+    return os.environ.get("MOEX_LLM_MODEL", "").strip() or default
+
+
+def _auth_key(base):
+    # Не передавать выделенный ключ ни на localhost, ни другому провайдеру.
+    if base == NEURALDEEP_URL:
+        dedicated = os.environ.get("NEURALDEEP_API_KEY", "").strip()
+        if dedicated:
+            return dedicated
+    return os.environ.get("MOEX_LLM_API_KEY", "").strip()
 
 
 def _validate(value, schema):
@@ -87,9 +110,9 @@ def _decode(response, schema):
 
 def chat_json(system, user, schema, purpose, max_tokens=400, attempt=1):
     """Отправить запрос и вернуть разобранный JSON-ответ. Любая ошибка - LLMError."""
-    base = os.environ.get("MOEX_LLM_BASE_URL", "").strip().rstrip("/")
+    base = endpoint()
     if not base:
-        raise LLMError("Модель не подключена: задайте MOEX_LLM_BASE_URL.")
+        raise LLMError("Модель не подключена: задайте NEURALDEEP_API_KEY или MOEX_LLM_BASE_URL.")
     headers = {"Content-Type": "application/json"}
     payload = {
         "model": model_name(), "temperature": 0, "max_tokens": max_tokens,
@@ -108,16 +131,20 @@ def chat_json(system, user, schema, purpose, max_tokens=400, attempt=1):
             payload["max_tokens"] = max(max_tokens, min(int(limit), 16384))
         req = request.Request(base + "/chat/completions", data=json.dumps(payload).encode(),
                               headers=headers, method="POST")
-        if key := os.environ.get("MOEX_LLM_API_KEY"):
+        if key := _auth_key(base):
             req.add_unredirected_header("Authorization", "Bearer " + key)
         with request.urlopen(req, timeout=timeout) as response:
             result = _decode(response, schema)
+        if key and key in (result.response_model or ""):
+            result.response_model = None
         entry.update(status="ok", response_model=result.response_model)
         return result
     except (InvalidResponse, ModelRefusal) as exc:
         entry["error"] = type(exc).__name__
         raise
     except (HTTPException, OSError, ValueError, OverflowError, TypeError) as exc:
+        if isinstance(exc, HTTPError):
+            entry["http_status"] = exc.code
         entry["error"] = type(exc).__name__
         log.warning("LLM %s: %s", purpose, entry["error"])
         raise LLMError("Не удалось получить ответ модели. Проверьте подключение и настройки сервера.") from None

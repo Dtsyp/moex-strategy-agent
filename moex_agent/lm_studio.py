@@ -6,8 +6,7 @@ import os
 from http.client import HTTPException
 from urllib import request
 
-from . import evaluation, logs
-from .parser import parse
+from . import evaluation
 
 
 def choose_model(models, requested):
@@ -55,21 +54,7 @@ def main():
         uvicorn.run("moex_agent.api:app", host="127.0.0.1", port=8090)
         return
 
-    logs.setup()
-    text = "Сбер, держать пока цена выше SMA 20 за 2025 год"
-    expected = {"ticker": "SBER", "strategy": "price_ma", "params": {"window": 20, "ma": "sma"},
-                "start": "2025-01-01", "end": "2025-12-31"}
-    draft = parse([text], "llm", today=evaluation.TODAY)
-    if not draft.get("model") or draft.get("llm_error") or draft["mode"] != "llm":
-        cli.error("Разбор с моделью не подтверждён. Проверьте журнал logs/llm.jsonl.")
-    matched = draft.get("rule") == expected and draft["status"] == "ready"
-    print(f"Контрольное правило совпало с эталоном: {matched}. Проверяем отчёты…", flush=True)
-    summary, rows = evaluation.evaluate_explanations()
-    evaluation.save("lm-studio", {**summary, "probe": {"text": text, "matched": matched, "result": draft}}, rows)
-    accepted = sum(row["source"] == "llm" for row in rows)
-    print(f"Принято решений модели: {accepted}/{len(rows)}. Результаты в eval/results/lm-studio.json")
-    if not matched or accepted != len(rows):
-        raise SystemExit(1)
+    evaluation.check_model("lm-studio")
 
 
 if __name__ == "__main__":

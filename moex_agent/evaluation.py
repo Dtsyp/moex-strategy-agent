@@ -99,7 +99,7 @@ def model_usage(outputs):
 
 def evaluate(mode, split, backtests=False):
     if mode != "rules" and not llm.configured():
-        raise ValueError("Задайте MOEX_LLM_BASE_URL для оценки с моделью.")
+        raise ValueError("Задайте NEURALDEEP_API_KEY или MOEX_LLM_BASE_URL для оценки с моделью.")
     cases = load(split)
     rows = []
     for gold in cases:
@@ -204,7 +204,7 @@ def print_summary(summary, rows):
 def evaluate_explanations():
     """Результат выбора акцента и фактически показанный текст по каждому правилу."""
     if not llm.configured():
-        raise ValueError("Задайте MOEX_LLM_BASE_URL для оценки с моделью.")
+        raise ValueError("Задайте NEURALDEEP_API_KEY или MOEX_LLM_BASE_URL для оценки с моделью.")
     rows = []
     for line in EXPLAIN_CASES.read_text(encoding="utf-8").splitlines():
         with logs.trace() as run_id:
@@ -241,6 +241,25 @@ def save(name, summary, rows):
                                                      indent=1, default=list) + "\n", encoding="utf-8")
 
 
+def check_model(name):
+    """Контроль разбора и выбора темы на одних данных для разных серверов."""
+    logs.setup()
+    text = "Сбер, держать пока цена выше SMA 20 за 2025 год"
+    expected = {"ticker": "SBER", "strategy": "price_ma", "params": {"window": 20, "ma": "sma"},
+                "start": "2025-01-01", "end": "2025-12-31"}
+    draft = parse([text], "llm", today=TODAY)
+    if not draft.get("model") or draft.get("llm_error") or draft["mode"] != "llm":
+        raise SystemExit("Разбор с моделью не подтверждён. Проверьте журнал logs/llm.jsonl.")
+    matched = draft.get("rule") == expected and draft["status"] == "ready"
+    print(f"Контрольное правило совпало с эталоном: {matched}. Проверяем отчёты…", flush=True)
+    summary, rows = evaluate_explanations()
+    save(name, {**summary, "provider": name, "probe": {"text": text, "matched": matched, "result": draft}}, rows)
+    accepted = sum(row["source"] == "llm" for row in rows)
+    print(f"Принято решений модели: {accepted}/{len(rows)}. Результаты в eval/results/{name}.json")
+    if not matched or accepted != len(rows):
+        raise SystemExit(1)
+
+
 def main():
     cli = argparse.ArgumentParser(description="Оценка разбора стратегий на golden set и выбора акцента отчёта")
     cli.add_argument("--mode", choices=["rules", "llm", "hybrid"], default="rules")
@@ -250,7 +269,7 @@ def main():
     args = cli.parse_args()
     logs.setup()
     if (args.mode != "rules" or args.explain) and not llm.configured():
-        cli.error("Для оценки модели нужен MOEX_LLM_BASE_URL. Для проверки без модели выберите --mode rules.")
+        cli.error("Для оценки модели задайте NEURALDEEP_API_KEY или MOEX_LLM_BASE_URL. Для проверки без модели выберите --mode rules.")
     if args.explain:
         summary, rows = evaluate_explanations()
         save("explain", summary, rows)
