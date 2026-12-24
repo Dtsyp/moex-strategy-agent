@@ -717,13 +717,16 @@ def _parse_model(history, rules, today, mode):
         except llm.ModelRefusal:
             message = "Провайдер модели отклонил запрос."
             return {**_blocked([message]), **meta, "llm_error": message}
-        except llm.LLMError:
+        except llm.LLMError as exc:
             message = "Нет корректного ответа модели (нет сети, истёк срок ожидания или нарушен формат)."
+            if isinstance(exc, llm.BudgetExceeded):
+                meta["limited"] = True
+                message = "Достигнут лимит модели. Попробуйте позже или выберите разбор по правилам."
             if attempt:
                 return {**blocked, **meta, "llm_error": message}
             if mode == "llm":
                 return {"status": "error", "message": message, **meta}
-            return {**_checked_rules(history, rules, today), "llm_error": message}
+            return {**meta, **_checked_rules(history, rules, today), "llm_error": message}
         meta.update(model=llm.model_name())
         meta.pop("response_model", None)
         if provider := getattr(answer, "response_model", None):

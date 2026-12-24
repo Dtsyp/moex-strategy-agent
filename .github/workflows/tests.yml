@@ -40,3 +40,4 @@ jobs:
           python -m http.server 5173 --bind 127.0.0.1 --directory frontend/dist &
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8090/health
           python frontend/smoke.py
+          python frontend/smoke_reconnect.py

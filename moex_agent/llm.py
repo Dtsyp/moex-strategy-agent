@@ -6,7 +6,11 @@ import math
 import os
 import re
 import time
+from collections import deque
+from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
 from hashlib import sha256
+from threading import Lock
 from http.client import HTTPException
 from urllib import request
 from urllib.error import HTTPError
@@ -26,6 +30,52 @@ class ModelRefusal(LLMError):
 
 class InvalidResponse(LLMError):
     """Получен ответ без пригодного структурированного результата."""
+
+
+class BudgetExceeded(LLMError):
+    """Не отправляем запрос, если у веб-сервиса исчерпан лимит."""
+
+
+_web_budget = ContextVar("web_budget", default=None)
+
+
+class WebBudget:
+    """Общий лимит попыток для одного процесса API. Не доверяем заголовкам клиента."""
+
+    def __init__(self, windows=((60, 10), (10800, 90), (86400, 200)), parallel=2, clock=time.monotonic):
+        self._windows = [(duration, maximum, deque()) for duration, maximum in windows]
+        self._parallel = parallel
+        self._clock = clock
+        self._active = 0
+        self._lock = Lock()
+
+    @contextmanager
+    def bind(self):
+        token = _web_budget.set(self)
+        try:
+            yield
+        finally:
+            _web_budget.reset(token)
+
+    @contextmanager
+    def slot(self):
+        with self._lock:
+            now = self._clock()
+            if self._active >= self._parallel:
+                raise BudgetExceeded
+            for duration, maximum, calls in self._windows:
+                while calls and calls[0] <= now - duration:
+                    calls.popleft()
+                if len(calls) >= maximum:
+                    raise BudgetExceeded
+            for _, _, calls in self._windows:
+                calls.append(now)
+            self._active += 1
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._active -= 1
 
 
 MAX_RESPONSE_BYTES = 256 * 1024
@@ -133,18 +183,23 @@ def chat_json(system, user, schema, purpose, max_tokens=400, attempt=1):
                               headers=headers, method="POST")
         if key := _auth_key(base):
             req.add_unredirected_header("Authorization", "Bearer " + key)
-        with request.urlopen(req, timeout=timeout) as response:
-            result = _decode(response, schema)
+        budget = _web_budget.get() if base == NEURALDEEP_URL else None
+        with budget.slot() if budget else nullcontext():
+            with request.urlopen(req, timeout=timeout) as response:
+                result = _decode(response, schema)
         if key and key in (result.response_model or ""):
             result.response_model = None
         entry.update(status="ok", response_model=result.response_model)
         return result
-    except (InvalidResponse, ModelRefusal) as exc:
+    except (InvalidResponse, ModelRefusal, BudgetExceeded) as exc:
         entry["error"] = type(exc).__name__
         raise
     except (HTTPException, OSError, ValueError, OverflowError, TypeError) as exc:
         if isinstance(exc, HTTPError):
             entry["http_status"] = exc.code
+            if exc.code == 429:
+                entry["error"] = type(exc).__name__
+                raise BudgetExceeded from None
         entry["error"] = type(exc).__name__
         log.warning("LLM %s: %s", purpose, entry["error"])
         raise LLMError("Не удалось получить ответ модели. Проверьте подключение и настройки сервера.") from None

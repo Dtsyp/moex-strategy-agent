@@ -114,8 +114,21 @@ function App() {
   })
   const api = useQuery({
     queryKey: ['health'],
-    queryFn: async () => (await server.get<{ model: string | null; today: string }>('/health')).data,
+    queryFn: async ({ signal }) => {
+      const { data } = await server.get<{
+        status: string
+        provider?: string | null
+        model: string | null
+        today: string
+      }>('/health', { signal, timeout: 20000 })
+      if (data?.status !== 'ok') throw new Error('Сервер пока не готов')
+      return data
+    },
     staleTime: 60000,
+    retry: false,
+    refetchInterval: (query) => (query.state.status === 'error' ? 15000 : false),
+    refetchOnReconnect: 'always',
+    refetchOnWindowFocus: true,
   })
   if (error)
     return <Alert type="error" title="Не удалось загрузить справочник акций. Обновите страницу." />
@@ -128,8 +141,10 @@ function App() {
   return (
     <Workspace
       market={data}
-      model={api.data?.model}
-      online={!!api.data}
+      model={api.isSuccess ? api.data.model : null}
+      provider={api.data?.provider}
+      connecting={api.isFetching}
+      online={api.isSuccess}
       retry={() => api.refetch()}
       offline={api.isError}
     />
@@ -138,12 +153,16 @@ function App() {
 function Workspace({
   market,
   model,
+  provider,
+  connecting,
   online,
   retry,
   offline,
 }: {
   market: Market
   model?: string | null
+  provider?: string | null
+  connecting: boolean
   online: boolean
   offline: boolean
   retry: () => void
@@ -204,13 +223,18 @@ function Workspace({
     input(examples[kind])
     setTicker(['SBER', 'LKOH', 'GAZP', 'GMKN', 'YDEX'][Object.keys(examples).indexOf(kind)])
   }
+  const handleNetworkFailure = (error: Error) => {
+    if (axios.isAxiosError(error) && (!error.response || error.response.status >= 500)) retry()
+  }
   const parse = useMutation({
+    networkMode: 'always',
+    onError: handleNetworkFailure,
     onMutate: nextRevision,
     mutationFn: async (turns: string[]) =>
       (
         await server.post<Draft>('/v1/parse', {
           history: turns,
-          mode: model || !online ? mode : 'rules',
+          mode: model ? mode : 'rules',
           run_id: id,
         })
       ).data,
@@ -224,6 +248,8 @@ function Workspace({
     },
   })
   const run = useMutation({
+    networkMode: 'always',
+    onError: handleNetworkFailure,
     onMutate: nextRevision,
     mutationFn: async () =>
       (
@@ -283,7 +309,7 @@ function Workspace({
     }
   }
   const follow = () => {
-    if (answer.trim())
+    if (answer.trim() && !busy)
       parse.mutate(draft?.missing?.includes('check') ? [answer.trim()] : [...history, answer.trim()])
   }
   const err = parse.error || run.error
@@ -570,8 +596,17 @@ function Workspace({
                     }}
                   />
                 </label>
+                {!ready && model && mode !== 'rules' && provider === 'NeuralDeep' && (
+                  <small>
+                    Текст запроса получит NeuralDeep. Не указывайте личные данные. Разбор без модели
+                    доступен в условиях расчёта.
+                  </small>
+                )}
+                {ready && model && llm && provider === 'NeuralDeep' && (
+                  <small>NeuralDeep получит факты расчёта для выбора темы пояснения.</small>
+                )}
                 {err && <Alert type="error" title={failure(err)} />}
-                {busy && !online && (
+                {!online && !offline && (
                   <small>Сервер запускается. Первый запрос может занять около минуты.</small>
                 )}
                 {ready ? (
@@ -607,7 +642,7 @@ function Workspace({
                     ? 'Ручной ввод'
                     : draft
                       ? parseLabel(draft)
-                      : 'Выбрано · ' + modes[model || !online ? mode : 'rules']}
+                      : 'Выбрано · ' + modes[model ? mode : 'rules']}
                   {' · '}Дневные свечи · {dividends ? 'Без налогов и реинвестирования' : 'Без дивидендов'}
                 </small>
               </div>
@@ -629,8 +664,8 @@ function Workspace({
         {offline && (
           <Alert
             type="warning"
-            title="Сервер не ответил. На графике сохранённые цены."
-            action={<Button onClick={retry}>Подключиться</Button>}
+            title="Нет связи с сервером. Повторяем подключение автоматически. Введённые данные сохранены на странице."
+            action={<Button loading={connecting} onClick={retry}>Подключиться</Button>}
           />
         )}
         <div className="flex overview">
@@ -768,6 +803,9 @@ function Workspace({
         </p>
         {model && (
           <>
+            {provider === 'NeuralDeep' && (
+              <p>Для работы без NeuralDeep выберите «Правила» и отключите выбор темы пояснения.</p>
+            )}
             <label className="flex setting">
               Разбор
               <Select

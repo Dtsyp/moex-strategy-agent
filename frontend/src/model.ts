@@ -30,6 +30,7 @@ type Inference = {
   model?: string
   response_model?: string
   retried?: boolean
+  limited?: boolean
 }
 export type Draft = Inference & {
   include_dividends?: boolean
@@ -159,13 +160,15 @@ function attribution(result: Inference) {
   return [
     result.model && 'Запрошенная модель — ' + result.model,
     result.response_model && 'ID модели в ответе — ' + result.response_model,
-    result.retried && 'Повторный запрос',
+    result.retried && (result.limited ? 'Попытка повтора' : 'Повторный запрос'),
   ].filter(Boolean)
 }
 
 export function parseLabel(draft: Draft) {
   const parts = [modes[draft.mode] || 'Режим не указан']
-  if (draft.mode === 'rules') {
+  if (draft.limited) {
+    parts.push(draft.mode === 'rules' ? 'Лимит модели исчерпан. Разбор по правилам' : 'Достигнут лимит модели')
+  } else if (draft.mode === 'rules') {
     if (draft.llm_error) parts.push('Резервный разбор после ошибки модели')
     else if (!draft.model) parts.push('Без вызова модели')
   } else if (draft.llm_error || draft.status === 'error') {
@@ -194,7 +197,7 @@ export function explanationLabel(result: Report['explanation']) {
       ? 'Модель выбрала тему «' + topic + '». Текст составлен по расчётным данным'
       : 'Источник пояснения — LLM'
   } else if (result.fallback) {
-    title = 'Выбор темы недоступен. Показан резервный шаблон'
+    title = result.limited ? 'Достигнут лимит модели. Показан шаблон' : 'Выбор темы недоступен. Показан резервный шаблон'
   }
   return [title, ...attribution(result)].join(' · ')
 }

@@ -27,6 +27,7 @@ logs.setup()
 _locks = {ticker: Lock() for ticker in STOCKS}
 _checked = {}
 _running = BoundedSemaphore(3)
+_budget = llm.WebBudget()
 RunId = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{32}$")]
 
 
@@ -81,6 +82,7 @@ def refresh(ticker, end):
 @app.get("/health")
 def health():
     return {"status": "ok", "model": llm.model_name() if llm.configured() else None,
+            "provider": "NeuralDeep" if llm.endpoint() == llm.NEURALDEEP_URL else None,
             "version": os.getenv("RENDER_GIT_COMMIT", "local")[:12], "today": date.today()}
 
 
@@ -93,7 +95,7 @@ def quotes(ticker: str):
 
 @app.post("/v1/parse")
 def parse_text(dialog: Dialog):
-    with logs.trace(dialog.run_id):
+    with logs.trace(dialog.run_id), _budget.bind():
         result = parse(dialog.history, dialog.mode)
         if result["status"] == "ready":
             result["description"] = describe(result["rule"])
@@ -102,7 +104,7 @@ def parse_text(dialog: Dialog):
 
 @app.post("/v1/backtest")
 def calculate(request: Calculation):
-    with logs.trace(request.run_id):
+    with logs.trace(request.run_id), _budget.bind():
         try:
             rule = validate_rule(request.rule.model_dump())
             if rule["start"] < data.HISTORY_START.isoformat() or rule["end"] > date.today().isoformat():
@@ -120,7 +122,7 @@ def calculate(request: Calculation):
                 raise HTTPException(409, "Независимая сверка не пройдена. Отчёт заблокирован.")
             message = explain.explain(result["facts"], use_llm=request.use_llm)
             # Only validated report text and attribution, never raw replies or diagnostics.
-            public = ("text", "source", "focus", "model", "response_model", "fallback", "retried")
+            public = ("text", "source", "focus", "model", "response_model", "fallback", "retried", "limited")
             return {**result, "run_id": request.run_id, "description": describe(rule),
                     "explanation": {key: message[key] for key in public if key in message},
                     "cached_until": rows[-1]["date"]}

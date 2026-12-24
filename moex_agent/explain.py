@@ -237,6 +237,8 @@ def explain(facts, use_llm=False):
                 result.update(retried=True, retry_problems=problems)
                 continue
             return {**result, "problems": problems}
+        except llm.BudgetExceeded:
+            return {**result, "limited": True, "problems": ["Достигнут лимит модели"]}
         except llm.LLMError:
             return {**result, "problems": ["Ошибка обращения к модели"]}
         focus = answer["focus"]
