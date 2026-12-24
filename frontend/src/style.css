@@ -306,6 +306,11 @@ nav .selected:after {
 .cost-summary:hover {
   color: var(--blue);
 }
+.attribution,
+footer,
+.actions small {
+  overflow-wrap: anywhere;
+}
 .actions small {
   text-align: center;
 }

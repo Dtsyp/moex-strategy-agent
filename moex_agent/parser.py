@@ -1,7 +1,7 @@
 """Текст стратегии на русском -> правило бэктеста.
 
 Три режима: rules (только правила), llm (модель с проверкой по тексту),
-hybrid (правила, а модель заполняет то, что правила не нашли).
+hybrid (модель с дополнением явно заданных полей и резервным разбором).
 """
 
 import calendar
@@ -11,7 +11,7 @@ import re
 from datetime import date
 from pathlib import Path
 
-from . import llm, logs
+from . import llm, logs, semantic
 from .strategies import STOP_KEYS, STRATEGIES, defaults, describe, validate_rule
 from .universe import STOCKS, find_tickers
 
@@ -83,13 +83,14 @@ FIELD_NAMES = {"ticker": "акция", "strategy": "стратегия", "start"
                "period": "период RSI", "buy_below": "уровень покупки RSI", "sell_above": "уровень продажи RSI",
                "entry": "окно входа", "exit": "окно выхода", "take_profit_pct": "тейк-профит, %",
                "stop_loss_pct": "стоп, %", "stop_price": "стоп по цене", "confirm": "закрытий подряд для стопа"}
-LATIN_TERMS = {"sma", "ema", "rsi", "breakout", "moex", "tqbr", "donchian"}
+LATIN_TERMS = {"sma", "ema", "close", "price", "rsi", "breakout", "moex", "tqbr", "donchian"}
 BUY = r"куп|покуп|вход|вхож|бер[уе]|перепродан"
 SELL = r"прода|выход|выйти|выхож|закрыв|перекуплен"
 
 
 def normalize(text):
     text = text.lower().replace("ё", "е").replace("−", "-")
+    text = re.sub(r"\b(выше|ниже|меньше|больше)\s*,?\s*чем\b", r"\1", text)
     text = re.sub(r"\bема(?=\b|\d)", "ema", text)
     text = re.sub(r"\bсма(?=\b|\d)", "sma", text)
     text = re.sub(r"\bрси(?=\b|\d)", "rsi", text)
@@ -305,6 +306,11 @@ def extract_strategy(text):
             labeled[key] = int(m.group(1))
     cross_words = re.search(r"пересе\w*\s+(?:двух\s+)?(?:скользящ\w*\s+|sma\s+|ema\s+)?(?:средн|\d)|быстр\w*|медленн\w*|"
                             r"средн\w*\s+пересека|коротк\w*\s+средн|длинн\w*\s+средн|коротк\w*\s+выше\s+длинн", text)
+    if len(windows) == 1 and semantic.PRICE_CROSS.search(text):
+        cross_words = False
+    if len(windows) == 2 and not cross_words and not golden and len(re.findall(
+            r"\b[es]?ma|средн|скользящ|днев[нк]", text)) < 2 and not re.search(r"\d+\s*(?:и|/)\s*\d+", text):
+        return "unsupported", {"message": "Не удалось связать второе окно со средней."}
     if len(windows) > 2:
         return "unsupported", {"message": "В одном правиле можно использовать не больше двух средних."}
     if golden and not windows:
@@ -332,27 +338,12 @@ def incompatible_conditions(text):
     has_ma = re.search(ma, text)
     if re.search(STRATEGY_HINTS["rsi"], text) and re.search(r"дончиан|пробо[яйею]|breakout", text):
         return "В одном правиле нельзя объединять RSI и пробой."
-    if has_ma and re.search(STRATEGY_HINTS["rsi"] + r"|пробо[яйею]|дончиан", text):
+    if has_ma and re.search(STRATEGY_HINTS["rsi"] + r"|пробо[яйею]|дончиан|breakout|максимум|минимум", text):
         return "В одном правиле нельзя объединять разные индикаторы."
     if re.search(EMA, text) and re.search(r"\bsma|прост\w+\s+средн", text):
         return "Для обеих средних нужен один тип, SMA или EMA."
-    if has_ma:
-        if pair := re.search(r"(?:sma|ema)\s*\(?(\d+)\)?\s*(?:выше|>)\s*(?:sma|ema)\s*\(?(\d+)", text):
-            if int(pair[1]) >= int(pair[2]):
-                return "Правило требует, чтобы короткая средняя была выше длинной."
-        # «ниже средней продаю» допустимо. Для входа направление противоположное.
-        for match in re.finditer(r"(?:ниже|\bпод\b|меньше|<|сверху\s+вниз)", text):
-            prefix = re.split(r"[.;]|,\s*(?:а\s+)?(?:если\s+)?(?=прода|выход|закрыва)", text[:match.start()])[-1]
-            actions = list(re.finditer(r"(куп|покуп|беру|держ|вход|вхож)|(прода|выхо|вый|закрыва)", prefix))
-            suffix = text[match.end():]
-            if actions and actions[-1].group(2):
-                continue
-            if re.match(r"\s*[-—–:]?\s*(?:прода|выход|выхож|закрыва)", suffix):
-                continue
-            if not actions and re.match(r"[^,.;]{0,32}(?:,\s*|\s+|[-—]\s*)(?:прода|выход|выхож|закрыва)", suffix):
-                continue
-            if re.search(ma, suffix) or re.search(r"сверху\s+вниз", match.group()) or actions:
-                return "Вход ниже средней или на пересечении сверху вниз не поддерживается."
+    if has_ma or (re.search(MA_HINT, text) and not re.search(STRATEGY_HINTS["breakout"], text)):
+        return semantic.direction_problem(text)
     return None
 
 
@@ -378,7 +369,11 @@ def extract_rules(raw, today):
         if latin:
             return {"unsupported": f"Акция {', '.join(sorted(latin))} не поддерживается. "
                                    f"Доступны: {', '.join(STOCKS)}."}
+    if problem := semantic.additional_condition(re.sub(CONFIRM, "", text)):
+        return {"unsupported": problem}
     exits, text = extract_exits(text)
+    if "confirm" in exits and not any(k in exits for k in STOP_KEYS):
+        return {"unsupported": "Число закрытий подряд можно задать только для стопа."}
     if (not any(k in exits for k in STOP_KEYS) and re.search(r"(?<!без )\b(?:стоп\w*|stop)\b", text)
             or "take_profit_pct" not in exits and re.search(r"(?<!без )\b(?:тейк\w*|take)\b", text)):
         draft["needs_exit"] = True
@@ -394,11 +389,19 @@ def extract_rules(raw, today):
         draft["end"] = end.isoformat()
     if exits:
         draft["exits"] = exits
+    if re.search(r"(?:sma|ema|средн|rsi)\s*\(?\d+\)?\s+или\s+\d+", rest):
+        return {**draft, "needs_strategy": True}
     if re.search(r"(?:sma|ema|средн|rsi).*?\bили\b.*?(?:sma|ema|средн|rsi)", rest):
         return {**draft, "needs_strategy": True}
     if problem := incompatible_conditions(rest):
         return {"unsupported": problem}
     kind, params = extract_strategy(rest)
+    if kind == "ma_cross":
+        if semantic.compares_multiple_averages(rest) or semantic.PRICE_CROSS.search(rest):
+            return {**draft, "needs_strategy": True}
+        if len(re.findall(r"(?:выше|ниже|[<>])\s*(?:[es]?ma|средн)", rest)) >= 2 and not re.search(
+                r"(?:[es]?ma\s*\(?\d+\)?|средн\w*|\bбыстр\w*)\s*(?:выше|ниже|[<>])", rest):
+            return {"unsupported": "Для входа и выхода по цене нужна одна и та же средняя."}
     if kind == "unsupported":
         return {"unsupported": params["message"]}
     if not kind and exits:
@@ -407,6 +410,8 @@ def extract_rules(raw, today):
     if kind:
         draft["strategy"] = kind
         draft["params"] = params
+        if re.search(r"^\s*(?:и\b|плюс|добав|также|еще|при этом|одновременно)", rest):
+            draft["additive"] = True
     return draft
 
 
@@ -425,6 +430,10 @@ def merge(drafts):
         # «Купить и держать», выведенное только из стопа в уточнении, не отменяет уже названную стратегию.
         if draft.get("inferred") and result.get("strategy"):
             draft = {k: v for k, v in draft.items() if k not in ("strategy", "params", "inferred")}
+        if draft.get("additive") and draft.get("strategy") and result.get("strategy") and (
+                draft["strategy"] != result["strategy"] or any(
+                    k in result["params"] and result["params"][k] != v for k, v in draft["params"].items())):
+            return {"unsupported": "В одном правиле нельзя объединять разные сигналы."}
         if "strategy" in draft and draft["strategy"] != result.get("strategy"):
             result["params"] = {}
         params = {**result.get("params", {}), **draft.get("params", {})}
@@ -440,13 +449,13 @@ def merge(drafts):
 
 
 LLM_SCHEMA = {
-    "type": "object",
+    "type": "object", "additionalProperties": False,
     "properties": {
         "ticker": {"type": ["string", "null"]},
         "strategy": {"type": ["string", "null"], "enum": [*STRATEGIES, None]},
         "start": {"type": ["string", "null"]},
         "end": {"type": ["string", "null"]},
-        "params": {"type": "object", "properties": {
+        "params": {"type": "object", "additionalProperties": False, "properties": {
             **{key: {"type": ["integer", "null"]} for key in
                ("window", "fast", "slow", "period", "buy_below", "sell_above", "entry", "exit")},
             "ma": {"type": ["string", "null"], "enum": ["sma", "ema", None]}}},
@@ -457,7 +466,7 @@ LLM_SCHEMA = {
 
 
 def extract_llm(history, today, feedback=None):
-    """Черновик от модели, где оставлено только то, что подтверждается текстом пользователя."""
+    """Структурированный ответ модели до сверки с репликами."""
     system = PROMPT.read_text(encoding="utf-8").format(
         today=today.isoformat(),
         stocks="\n".join(f"{ticker} - {name}" for ticker, (name, _) in STOCKS.items()))
@@ -466,55 +475,80 @@ def extract_llm(history, today, feedback=None):
         payload["ошибки_прошлой_попытки"] = feedback
     answer = llm.chat_json(system, json.dumps(payload, ensure_ascii=False),
                            LLM_SCHEMA, "parse_strategy", attempt=2 if feedback else 1)
-    text = normalize(" ".join(history))
-    numbers = {int(n) for n in re.findall(r"\d+", text)}
-    if re.search(GOLDEN_CROSS, text):
-        numbers |= {50, 200}
+    return answer
+
+
+def _strategy_text(turn, today):
+    rest = extract_exits(turn)[1]
+    try:
+        return extract_period(rest, today)[2]
+    except ValueError:  # Некорректная дата могла быть исправлена позднее.
+        return re.sub(DATE + "|" + YEAR, " ", rest)
+
+
+def _candidate(answer, rules, history, today, hybrid):
+    """Модель предлагает поля. Сверяем каждое до заполнения пропусков."""
     rejected = []
     draft = {}
-    if answer.get("unsupported"):
-        draft["unsupported"] = str(answer["unsupported"])
-    ticker = answer.get("ticker")
-    if ticker:
-        if ticker in find_tickers(text) or (ticker in STOCKS and ticker.lower() in text):
-            draft["ticker"] = ticker
+    text = " ".join(normalize(turn) for turn in history)
+    for key in ("ticker", "start", "end"):
+        value = answer.get(key)
+        if value is None:
+            continue
+        if value == rules.get(key):
+            draft[key] = value
         else:
-            rejected.append(f"ticker={ticker}")
+            # Сырые строки провайдера не попадают ни в диагностику, ни в запрос на исправление.
+            safe = value in STOCKS if key == "ticker" else re.fullmatch(r"\d{4}-\d{2}-\d{2}", value)
+            rejected.append(f"{key}={value}" if safe else key)
+
     kind = answer.get("strategy")
-    if kind in STRATEGIES and not re.search(STRATEGY_HINTS[kind], text):
-        rejected.append(f"strategy={kind}")
-    elif kind in STRATEGIES:
+    if kind and re.search(STRATEGY_HINTS[kind], text) and rules.get("strategy", kind) == kind:
         draft["strategy"] = kind
-        params = {}
-        for key, value in (answer.get("params") or {}).items():
-            if value is None or key not in defaults(kind):
-                continue
-            if key == "ma":
-                if value == "ema" and not re.search(EMA, text):
-                    rejected.append("ma=ema")
-                else:
-                    params[key] = value
-            elif value in numbers:
+    elif kind:
+        rejected.append(f"strategy={kind}")
+    if hybrid:
+        for key in ("ticker", "start", "end", "strategy"):
+            if answer.get(key) is None and key in rules:
+                draft[key] = rules[key]
+    if rules.get("inferred"):
+        draft["inferred"] = True
+    if rules.get("exits"):
+        draft["exits"] = rules["exits"]
+
+    # Не занимать число из стопа, даты или чужого параметра. Для сложной
+    # формулировки допускаем привязку моделью оставшихся чисел к незанятым полям.
+    numbers = []
+    for turn in history:
+        rest = _strategy_text(normalize(turn), today)
+        if re.search(r"\d", rest):
+            numbers = [int(n) for n in re.findall(r"\d+", rest)]
+    explicit = rules.get("params", {})
+    for value in explicit.values():
+        if value in numbers:
+            numbers.remove(value)
+    kind = draft.get("strategy")
+    params = {}
+    for key, value in answer["params"].items():
+        if value is None:
+            continue
+        if not kind or key not in defaults(kind):
+            rejected.append(key)
+        elif key in explicit or key == "ma":
+            if value == explicit.get(key, "sma"):
                 params[key] = value
             else:
-                rejected.append(f"{key}={value}")
-        draft["params"] = params
-    relative = re.search(r"последн|прошл\w*\s+\d*\s*(?:год|лет|месяц)|за\s+(?:год|полгода)", text)
-    for key in ("start", "end"):
-        value = answer.get(key)
-        if not value:
-            continue
-        try:
-            day = date.fromisoformat(value)
-        except ValueError:
-            rejected.append(f"{key}={value}")
-            continue
-        if str(day.year) in text or relative:
-            draft[key] = day.isoformat()
+                rejected.append(f"{key}={value}" if key == "ma" or abs(value) <= 999 else key)
+        elif value in numbers and 0 <= value <= 999:
+            params[key] = value
+            numbers.remove(value)
         else:
-            rejected.append(f"{key}={value}")
-    if rejected:
-        log.info("LLM: отброшено значений без опоры в тексте: %s", len(rejected))
+            rejected.append(f"{key}={value}" if abs(value) <= 999 else key)
+    if hybrid and kind == rules.get("strategy"):
+        for key, value in explicit.items():
+            if answer["params"].get(key) is None:
+                params[key] = value
+    draft["params"] = params
     return draft, rejected
 
 
@@ -614,7 +648,7 @@ def verify_rule(history, rule, assumed, today):
         last = hinted[-1]
         if not re.search(hints[rule["strategy"]], last):
             problems.append(f"в запросе нет признаков стратегии «{STRATEGIES[rule['strategy']].title}»")
-        if rule["strategy"] == "price_ma" and re.search(r"пересе|крест|быстр|медленн", last):
+        if rule["strategy"] == "price_ma" and re.search(r"пересе|крест|быстр|медленн", last) and not semantic.PRICE_CROSS.search(last):
             problems.append("в запросе пересечение двух средних, а в правиле одна средняя")
     ma = rule["params"].get("ma")
     if ma == "ema" and not re.search(EMA, text):
@@ -623,14 +657,7 @@ def verify_rule(history, rule, assumed, today):
         problems.append("в запросе экспоненциальная средняя, а в правиле простая")
     # Числа стратегии ищутся в тексте без фраз о стопе и тейке: «стоп 3%» не может дать окно средней 3.
     values = {v for v in rule["params"].values() if isinstance(v, int)}
-    numbers = []
-    for turn in turns:
-        rest = extract_exits(turn)[1]
-        try:
-            rest = extract_period(rest, today)[2]
-        except ValueError:
-            rest = re.sub(DATE + "|" + YEAR, " ", rest)
-        numbers.append(re.findall(r"\d+", rest))
+    numbers = [re.findall(r"\d+", _strategy_text(turn, today)) for turn in turns]
     stated = {int(token) for tokens in numbers for token in tokens}
     if re.search(GOLDEN_CROSS, text):
         stated |= {50, 200}
@@ -663,81 +690,97 @@ DIVIDEND_OPTION = re.compile(
     r"с(?:\s+уч[её]том)?|учти(?:те)?|учитыва(?:ть|й)|включи(?:ть)?)\s+дивиденд(?:ы|ов|ами)\b", re.I)
 
 
+def _blocked(problems, candidate=None):
+    problems = problems[:6]
+    result = {"status": "clarify", "missing": ["check"], "problems": problems,
+              "question": "Не получилось однозначно понять правило. " + ". ".join(p.rstrip(".") for p in problems)
+                          + ". Опишите правило заново одной фразой или укажите параметры вручную."}
+    if candidate:
+        result["unverified_rule"] = candidate
+    return result
+
+
+def _checked_rules(history, rules, today):
+    result = finalize(rules, today)
+    if result["status"] == "ready":
+        problems = verify_rule(history, result["rule"], result["assumed"], today)
+        if problems:
+            result = _blocked(problems, result["rule"])
+    return {**result, "mode": "rules"}
+
+
+def _parse_model(history, rules, today, mode):
+    meta = {"mode": mode}
+    for attempt in range(2):
+        try:
+            answer = extract_llm(history, today, feedback=meta.get("retry_problems"))
+        except llm.ModelRefusal:
+            message = "Провайдер модели отклонил запрос."
+            return {**_blocked([message]), **meta, "llm_error": message}
+        except llm.LLMError:
+            message = "Нет корректного ответа модели (нет сети, истёк срок ожидания или нарушен формат)."
+            if attempt:
+                return {**blocked, **meta, "llm_error": message}
+            if mode == "llm":
+                return {"status": "error", "message": message, **meta}
+            return {**_checked_rules(history, rules, today), "llm_error": message}
+        meta.update(model=llm.model_name())
+        meta.pop("response_model", None)
+        if provider := getattr(answer, "response_model", None):
+            meta["response_model"] = provider
+        if answer.get("unsupported"):
+            question = finalize(rules, today)
+            if question["status"] == "clarify":
+                return {**question, **meta}
+            return {**_blocked(["Модель не смогла подтвердить условия стратегии"]), **meta}
+        draft, rejected = _candidate(answer, rules, history, today, mode == "hybrid")
+        meta["rejected"] = rejected
+        result = finalize(draft, today)
+        problems = [f"{FIELD_NAMES[item.split('=')[0]]} не соответствует запросу" for item in rejected]
+        if result["status"] == "ready":
+            problems += verify_rule(history, result["rule"], result["assumed"], today)
+        if not problems:
+            return {**result, **meta}
+        if not attempt:
+            question = finalize(rules, today)
+            if question["status"] == "clarify":
+                return {**question, **meta}
+        # Не показывать как кандидата вариант, собранный из замен отвергнутых полей.
+        blocked = _blocked(problems, result.get("rule") if not rejected else None)
+        if not attempt:
+            meta.update(retried=True, retry_problems=blocked["problems"])
+    return {**blocked, **meta}
+
+
 @logs.stage("parse")
 def parse(history, mode="hybrid", today=None):
     """history - реплики пользователя по порядку: исходный запрос и ответы на уточнения."""
     today = today or date.today()
     history = [turn.strip() for turn in history if turn and turn.strip()]
     if len(" ".join(history)) > 3000:
-        return {"status": "unsupported", "message": "Сократите описание до 3000 символов.", "mode": mode}
+        return {"status": "unsupported", "message": "Сократите описание до 3000 символов.", "mode": "rules"}
     if not history:
         return {"status": "clarify", "missing": ["ticker", "strategy"],
-                "question": "Опишите стратегию: какую акцию, когда покупать и когда продавать.", "mode": mode}
+                "question": "Опишите стратегию: какую акцию, когда покупать и когда продавать.", "mode": "rules"}
     text = " ".join(history)
     options = {m["off"] is None for m in DIVIDEND_OPTION.finditer(text)}
     if len(options) > 1:
-        return {"status": "clarify", "missing": ["check"], "mode": mode,
+        return {"status": "clarify", "missing": ["check"], "mode": "rules",
                 "question": "В описании два режима дивидендов. Повторите правило с одним режимом."}
     history = [DIVIDEND_OPTION.sub(" ", turn) for turn in history]
     remaining = re.sub(r"\bбез\s+(?:реинвестирования|налогов)(?:\s+и\s+(?:реинвестирования|налогов))?\b",
                        "", " ".join(history), flags=re.I)
     if re.search(r"реинвест|налог", remaining, re.I):
-        return {"status": "unsupported", "mode": mode,
+        return {"status": "unsupported", "mode": "rules",
                 "message": "Расчёт доступен только без налогов и реинвестирования."}
     rules = merge(extract_rules(turn, today) for turn in history)
-    result_meta = {"mode": mode}
-
-    def _merge_with_rules(model):
-        if any(rules.get(key) for key in ("needs_dates", "needs_strategy", "needs_exit")):
-            return rules
-        # Выходы (тейк, стоп) модель не извлекает: они всегда из детерминированного разбора.
-        if mode == "llm":
-            return {**model, **({"exits": rules["exits"]} if rules.get("exits") else {})}
-        # Отказы модели не используются: на dev у qwen2.5:3b их точность около 60%.
-        merged = dict(rules)
-        if not rules.get("unsupported"):
-            for key in ("ticker", "strategy", "start", "end"):
-                if not merged.get(key) and model.get(key):
-                    merged[key] = model[key]
-            if merged.get("strategy") == model.get("strategy"):
-                taken = set(rules.get("params", {}).values())
-                extra = {k: v for k, v in model.get("params", {}).items()
-                         if k not in rules.get("params", {}) and (k == "ma" or v not in taken)}
-                merged["params"] = {**extra, **rules.get("params", {})}
-        return merged
-
-    if mode == "rules" or (mode == "hybrid" and not llm.configured()):
-        draft = rules
-        result_meta["mode"] = "rules"
+    if mode == "llm" and rules.get("unsupported"):
+        return {**_blocked([rules["unsupported"]]), "mode": "rules"}
+    if (mode == "rules" or (mode == "hybrid" and not llm.configured())
+            or any(rules.get(k) for k in ("unsupported", "needs_dates", "needs_strategy", "needs_exit"))):
+        result = _checked_rules(history, rules, today)
     else:
-        try:
-            model, rejected = extract_llm(history, today)
-            result_meta.update(model=llm.model_name(), rejected=rejected)
-        except llm.LLMError as exc:
-            if mode == "llm":
-                return {"status": "error", "message": str(exc), **result_meta}
-            model = {}
-            result_meta.update(mode="rules", llm_error=str(exc))
-        draft = _merge_with_rules(model)
-    result = {**finalize(draft, today), **result_meta}
-    if result["status"] == "ready":
-        problems = verify_rule(history, result["rule"], result["assumed"], today)
-        if problems and result_meta["mode"] != "rules":
-            log.warning("Повтор разбора после сверки, ошибок: %d", len(problems))
-            result_meta.update(retried=True, retry_problems=problems)
-            try:
-                model, rejected = extract_llm(history, today, feedback=problems)
-                result_meta["rejected"] = rejected
-                result = {**finalize(_merge_with_rules(model), today), **result_meta}
-                problems = verify_rule(history, result["rule"], result["assumed"], today) if result["status"] == "ready" else []
-            except llm.LLMError as exc:
-                result_meta["llm_error"] = str(exc)
-        if result["status"] == "ready" and problems:
-            log.warning("Правило отклонено, ошибок сверки: %d", len(problems))
-            result = {"status": "clarify", "missing": ["check"], "problems": problems,
-                      "unverified_rule": result["rule"], **result_meta,
-                      "question": "Не получилось однозначно понять правило: " + "; ".join(p.rstrip(".") for p in problems)
-                                  + ". Опишите правило заново одной фразой или укажите параметры вручную."}
+        result = _parse_model(history, rules, today, mode)
     if re.search(FUTURE, normalize(" ".join(history))):
         result.setdefault("notes", []).append("Приложение не торгует и не выставляет заявки на завтра: оно проверяет, как правило "
                            "сработало бы на истории. Покупка «на открытии» означает открытие дня после сигнала.")

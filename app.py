@@ -7,6 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from moex_agent import explain, llm, logs, workflow
+from moex_agent.cli import PARSE_MODES, explanation_label, parse_label
 from moex_agent.data import HISTORY_START, DataError
 from moex_agent.engine import Costs
 from moex_agent.parser import parse
@@ -19,7 +20,6 @@ logs.setup()
 ASSUMED_LABELS = {"dates": "период: последние 3 года", "end_date": "конец периода: сегодня",
                   "strategy": "правило: купить и держать (в запросе названы только тейк-профит или стоп)",
                   "confirm": "стоп срабатывает по одному закрытию"}
-PARSE_MODES = {"hybrid": "Правила + модель", "rules": "Только правила", "llm": "Модель с проверкой"}
 GREEN, RED, GREY = "#2e7d32", "#c62828", "#9e9e9e"
 
 
@@ -117,10 +117,10 @@ def sidebar():
             st.radio("Как разбирать фразу", list(PARSE_MODES), format_func=PARSE_MODES.get, key="parse_mode", on_change=reset_request,
                      help="Правила ищут названия, числа и условия. Модель разбирает "
                           "свободный текст, но её ответ сверяется с вашей фразой.")
-            st.toggle("Пересказ отчёта моделью", key="llm_explain",
-                      help="Модель пересказывает факты своими словами. Текст проверяется: числа и даты только "
-                           "из отчёта, без «из-за» и советов. При нарушении показывается шаблонный вывод.")
-            st.caption(f"Модель: {llm.model_name()}")
+            st.toggle("Модель выбирает тему пояснения", key="llm_explain",
+                      help="Программа составляет текст по проверенным данным. Если выбор модели не пройдёт "
+                           "проверку, программа использует стандартный шаблон.")
+            st.caption(f"Настроена модель {llm.model_name()}")
         else:
             st.session_state.parse_mode = "rules"
             st.caption("Модель не подключена: фраза разбирается правилами, вывод строится по шаблону. "
@@ -157,9 +157,7 @@ def request_block():
     parsed = st.session_state.parsed
     if not parsed:
         return
-    st.caption(f"ID запроса {st.session_state.run_id} · {PARSE_MODES[parsed['mode']]}")
-    if parsed.get("llm_error"):
-        st.caption(f"Ошибка модели при разборе. {parsed['llm_error']}")
+    st.caption(f"ID запроса {st.session_state.run_id} · {parse_label(parsed)}")
     if parsed["status"] == "clarify":
         st.info(parsed["question"])
         st.text_input("Ответ", key="answer", on_change=on_answer,
@@ -174,11 +172,6 @@ def request_block():
         st.success("Фраза разобрана. Проверьте параметры ниже: их можно поправить перед запуском.")
     for note in parsed.get("notes", []):
         st.info(note)
-    if parsed.get("retried"):
-        st.caption("Первая попытка модели не прошла сверку с фразой ("
-                   + "; ".join(parsed.get("retry_problems", [])) + "), выполнен повторный запрос.")
-    if parsed.get("rejected"):
-        st.caption("Не взяли из ответа модели, потому что этого нет в вашей фразе: " + ", ".join(parsed["rejected"]))
 
 
 def confirmation_card():
@@ -387,22 +380,10 @@ def explanation_block(facts):
             cache[key] = explain.explain(facts, use_llm)
     out = cache[key]
     if out["text"] is None:
-        st.error("Вывод словами не прошёл автопроверку и не показывается: " + "; ".join(out["problems"]))
+        st.error("Пояснение не прошло проверку.")
         return
+    st.caption(explanation_label(out))
     st.markdown(out["text"])
-    if out["source"] == "llm":
-        note = "Пересказ модели прошёл проверку: все числа и даты взяты из отчёта, нет причинных формулировок и советов."
-        if out.get("retried"):
-            note += " (Понадобилась повторная попытка после ошибок: " + "; ".join(out.get("retry_problems", [])) + ".)"
-        st.caption(note)
-    elif use_llm:
-        title = ("Пересказ модели не прошёл проверку даже после повтора, показан шаблонный вывод"
-                 if out.get("retried") else "Пересказ модели не прошёл проверку, показан шаблонный вывод")
-        with st.expander(title):
-            st.markdown("\n".join(f"- {problem}" for problem in out["problems"]))
-            if out.get("rejected"):
-                st.caption("Отклонённый текст:")
-                st.text(out["rejected"])
 
 
 def assumptions(run):
@@ -460,6 +441,7 @@ def results(fee, slippage, cash, rule):
     facts = run["facts"]
     if (not rule or run["rule"] != validate_rule(rule) or run["costs"] != Costs(cash, fee, slippage)
             or run["dividends"] != st.session_state.include_dividends):
+        st.session_state.result = None
         st.info("Параметры в карточке изменились. Нажмите «Запустить проверку», чтобы пересчитать.")
         return
     if not verification_block(run["verification"], rule, fee, slippage, cash):

@@ -1,0 +1,527 @@
+{
+  "date": "2026-12-24",
+  "evaluation": "focus_v1",
+  "gold_sha256": "1f1c8e380c42da4f9fa0ea0e0748b35ad6c635c0b117d1380928e5e45bc94d8b",
+  "prompt_template_sha256": "e55d547c88cdf5c84e7b855ae6dbeecd3b3d75fb9ea569eecb0681dd597d94b1",
+  "probe_text": "Сбер, держать пока цена выше SMA 20 за 2025 год",
+  "runs": {
+    "neuraldeep": {
+      "model": "qwen4-35b-a3b-noreason",
+      "passed": {
+        "n": 12,
+        "N": 12,
+        "pct": 100.0
+      },
+      "retried": 0,
+      "fallbacks": 0,
+      "mean_latency_s": 4.979551,
+      "probe": {
+        "text": "Сбер, держать пока цена выше SMA 20 за 2025 год",
+        "matched": true,
+        "result": {
+          "status": "ready",
+          "rule": {
+            "ticker": "SBER",
+            "start": "2025-01-01",
+            "end": "2025-12-31",
+            "strategy": "price_ma",
+            "params": {
+              "window": 20,
+              "ma": "sma"
+            }
+          },
+          "assumed": [],
+          "mode": "llm",
+          "model": "qwen4-35b-a3b-noreason",
+          "rejected": [],
+          "retried": true,
+          "retry_problems": [
+            "конец периода: в запросе 2025-12-31, в правиле 2026-12-22"
+          ],
+          "response_model": "qwen4-35b-a3b-noreason"
+        }
+      },
+      "cases": [
+        {
+          "rule": {
+            "ticker": "SBER",
+            "start": "2023-01-01",
+            "end": "2025-12-31",
+            "strategy": "price_ma",
+            "params": {
+              "window": 50,
+              "ma": "sma"
+            }
+          },
+          "response_model": "qwen4-35b-a3b-noreason",
+          "focus": "comparison",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 5.344945
+        },
+        {
+          "rule": {
+            "ticker": "GAZP",
+            "start": "2021-01-01",
+            "end": "2023-12-31",
+            "strategy": "price_ma",
+            "params": {
+              "window": 200,
+              "ma": "sma"
+            }
+          },
+          "response_model": "qwen4-35b-a3b-noreason",
+          "focus": "comparison",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 3.003864
+        },
+        {
+          "rule": {
+            "ticker": "LKOH",
+            "start": "2021-01-01",
+            "end": "2024-12-31",
+            "strategy": "ma_cross",
+            "params": {
+              "fast": 20,
+              "slow": 50,
+              "ma": "ema"
+            }
+          },
+          "response_model": "qwen4-35b-a3b-noreason",
+          "focus": "comparison",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 3.526642
+        },
+        {
+          "rule": {
+            "ticker": "GMKN",
+            "start": "2019-01-01",
+            "end": "2025-12-31",
+            "strategy": "ma_cross",
+            "params": {
+              "fast": 50,
+              "slow": 200,
+              "ma": "sma"
+            }
+          },
+          "response_model": "qwen4-35b-a3b-noreason",
+          "focus": "comparison",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 6.188099
+        },
+        {
+          "rule": {
+            "ticker": "VTBR",
+            "start": "2022-01-01",
+            "end": "2024-12-31",
+            "strategy": "rsi",
+            "params": {
+              "period": 14,
+              "buy_below": 30,
+              "sell_above": 70
+            }
+          },
+          "response_model": "qwen4-35b-a3b-noreason",
+          "focus": "comparison",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 8.938662
+        },
+        {
+          "rule": {
+            "ticker": "MGNT",
+            "start": "2023-01-01",
+            "end": "2025-06-30",
+            "strategy": "rsi",
+            "params": {
+              "period": 7,
+              "buy_below": 25,
+              "sell_above": 75
+            }
+          },
+          "response_model": "qwen4-35b-a3b-noreason",
+          "focus": "lag",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 3.2391
+        },
+        {
+          "rule": {
+            "ticker": "PLZL",
+            "start": "2020-01-01",
+            "end": "2024-12-31",
+            "strategy": "breakout",
+            "params": {
+              "entry": 20,
+              "exit": 10
+            }
+          },
+          "response_model": "qwen4-35b-a3b-noreason",
+          "focus": "comparison",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 4.885913
+        },
+        {
+          "rule": {
+            "ticker": "NLMK",
+            "start": "2024-01-01",
+            "end": "2025-12-31",
+            "strategy": "breakout",
+            "params": {
+              "entry": 55,
+              "exit": 20
+            }
+          },
+          "response_model": "qwen4-35b-a3b-noreason",
+          "focus": "comparison",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 6.328941
+        },
+        {
+          "rule": {
+            "ticker": "YDEX",
+            "start": "2024-12-01",
+            "end": "2026-06-30",
+            "strategy": "price_ma",
+            "params": {
+              "window": 20,
+              "ma": "ema"
+            }
+          },
+          "response_model": "qwen4-35b-a3b-noreason",
+          "focus": "comparison",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 3.785429
+        },
+        {
+          "rule": {
+            "ticker": "TATN",
+            "start": "2018-06-01",
+            "end": "2021-12-31",
+            "strategy": "ma_cross",
+            "params": {
+              "fast": 10,
+              "slow": 30,
+              "ma": "sma"
+            }
+          },
+          "response_model": "qwen4-35b-a3b-noreason",
+          "focus": "lag",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 5.069815
+        },
+        {
+          "rule": {
+            "ticker": "AFLT",
+            "start": "2022-06-01",
+            "end": "2025-12-31",
+            "strategy": "rsi",
+            "params": {
+              "period": 14,
+              "buy_below": 30,
+              "sell_above": 70
+            }
+          },
+          "response_model": "qwen4-35b-a3b-noreason",
+          "focus": "lag",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 4.835458
+        },
+        {
+          "rule": {
+            "ticker": "MOEX",
+            "start": "2020-01-01",
+            "end": "2026-12-01",
+            "strategy": "breakout",
+            "params": {
+              "entry": 40,
+              "exit": 20
+            }
+          },
+          "response_model": "qwen4-35b-a3b-noreason",
+          "focus": "lag",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 4.607747
+        }
+      ]
+    },
+    "lm-studio": {
+      "model": "qwen/qwen3.8-27b",
+      "passed": {
+        "n": 12,
+        "N": 12,
+        "pct": 100.0
+      },
+      "retried": 0,
+      "fallbacks": 0,
+      "mean_latency_s": 23.249882,
+      "probe": {
+        "text": "Сбер, держать пока цена выше SMA 20 за 2025 год",
+        "matched": true,
+        "result": {
+          "status": "ready",
+          "rule": {
+            "ticker": "SBER",
+            "start": "2025-01-01",
+            "end": "2025-12-31",
+            "strategy": "price_ma",
+            "params": {
+              "window": 20,
+              "ma": "sma"
+            }
+          },
+          "assumed": [],
+          "mode": "llm",
+          "model": "qwen/qwen3.8-27b",
+          "response_model": "qwen/qwen3.8-27b",
+          "rejected": []
+        }
+      },
+      "cases": [
+        {
+          "rule": {
+            "ticker": "SBER",
+            "start": "2023-01-01",
+            "end": "2025-12-31",
+            "strategy": "price_ma",
+            "params": {
+              "window": 50,
+              "ma": "sma"
+            }
+          },
+          "response_model": "qwen/qwen3.8-27b",
+          "focus": "comparison",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 9.59967
+        },
+        {
+          "rule": {
+            "ticker": "GAZP",
+            "start": "2021-01-01",
+            "end": "2023-12-31",
+            "strategy": "price_ma",
+            "params": {
+              "window": 200,
+              "ma": "sma"
+            }
+          },
+          "response_model": "qwen/qwen3.8-27b",
+          "focus": "comparison",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 32.655432
+        },
+        {
+          "rule": {
+            "ticker": "LKOH",
+            "start": "2021-01-01",
+            "end": "2024-12-31",
+            "strategy": "ma_cross",
+            "params": {
+              "fast": 20,
+              "slow": 50,
+              "ma": "ema"
+            }
+          },
+          "response_model": "qwen/qwen3.8-27b",
+          "focus": "comparison",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 33.805375
+        },
+        {
+          "rule": {
+            "ticker": "GMKN",
+            "start": "2019-01-01",
+            "end": "2025-12-31",
+            "strategy": "ma_cross",
+            "params": {
+              "fast": 50,
+              "slow": 200,
+              "ma": "sma"
+            }
+          },
+          "response_model": "qwen/qwen3.8-27b",
+          "focus": "comparison",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 14.171267
+        },
+        {
+          "rule": {
+            "ticker": "VTBR",
+            "start": "2022-01-01",
+            "end": "2024-12-31",
+            "strategy": "rsi",
+            "params": {
+              "period": 14,
+              "buy_below": 30,
+              "sell_above": 70
+            }
+          },
+          "response_model": "qwen/qwen3.8-27b",
+          "focus": "comparison",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 25.707812
+        },
+        {
+          "rule": {
+            "ticker": "MGNT",
+            "start": "2023-01-01",
+            "end": "2025-06-30",
+            "strategy": "rsi",
+            "params": {
+              "period": 7,
+              "buy_below": 25,
+              "sell_above": 75
+            }
+          },
+          "response_model": "qwen/qwen3.8-27b",
+          "focus": "lag",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 35.146679
+        },
+        {
+          "rule": {
+            "ticker": "PLZL",
+            "start": "2020-01-01",
+            "end": "2024-12-31",
+            "strategy": "breakout",
+            "params": {
+              "entry": 20,
+              "exit": 10
+            }
+          },
+          "response_model": "qwen/qwen3.8-27b",
+          "focus": "comparison",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 7.382536
+        },
+        {
+          "rule": {
+            "ticker": "NLMK",
+            "start": "2024-01-01",
+            "end": "2025-12-31",
+            "strategy": "breakout",
+            "params": {
+              "entry": 55,
+              "exit": 20
+            }
+          },
+          "response_model": "qwen/qwen3.8-27b",
+          "focus": "comparison",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 11.85696
+        },
+        {
+          "rule": {
+            "ticker": "YDEX",
+            "start": "2024-12-01",
+            "end": "2026-06-30",
+            "strategy": "price_ma",
+            "params": {
+              "window": 20,
+              "ma": "ema"
+            }
+          },
+          "response_model": "qwen/qwen3.8-27b",
+          "focus": "comparison",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 17.968395
+        },
+        {
+          "rule": {
+            "ticker": "TATN",
+            "start": "2018-06-01",
+            "end": "2021-12-31",
+            "strategy": "ma_cross",
+            "params": {
+              "fast": 10,
+              "slow": 30,
+              "ma": "sma"
+            }
+          },
+          "response_model": "qwen/qwen3.8-27b",
+          "focus": "lag",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 18.094296
+        },
+        {
+          "rule": {
+            "ticker": "AFLT",
+            "start": "2022-06-01",
+            "end": "2025-12-31",
+            "strategy": "rsi",
+            "params": {
+              "period": 14,
+              "buy_below": 30,
+              "sell_above": 70
+            }
+          },
+          "response_model": "qwen/qwen3.8-27b",
+          "focus": "lag",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 38.911895
+        },
+        {
+          "rule": {
+            "ticker": "MOEX",
+            "start": "2020-01-01",
+            "end": "2026-12-01",
+            "strategy": "breakout",
+            "params": {
+              "entry": 40,
+              "exit": 20
+            }
+          },
+          "response_model": "qwen/qwen3.8-27b",
+          "focus": "lag",
+          "source": "llm",
+          "retried": false,
+          "fallback": false,
+          "latency_s": 33.698273
+        }
+      ]
+    }
+  }
+}
