@@ -90,6 +90,7 @@ SELL = r"прода|выход|выйти|выхож|закрыв|перекуп
 
 def normalize(text):
     text = text.lower().replace("ё", "е").replace("−", "-")
+    text = re.sub(r"\b(выше|ниже|меньше|больше)\s*,?\s*чем\b", r"\1", text)
     text = re.sub(r"\bема(?=\b|\d)", "ema", text)
     text = re.sub(r"\bсма(?=\b|\d)", "sma", text)
     text = re.sub(r"\bрси(?=\b|\d)", "rsi", text)
@@ -305,7 +306,7 @@ def extract_strategy(text):
             labeled[key] = int(m.group(1))
     cross_words = re.search(r"пересе\w*\s+(?:двух\s+)?(?:скользящ\w*\s+|sma\s+|ema\s+)?(?:средн|\d)|быстр\w*|медленн\w*|"
                             r"средн\w*\s+пересека|коротк\w*\s+средн|длинн\w*\s+средн|коротк\w*\s+выше\s+длинн", text)
-    if len(windows) == 1 and re.search(r"цен\w*\s+пересек|пересеч\w*\s+цен", text):
+    if len(windows) == 1 and semantic.PRICE_CROSS.search(text):
         cross_words = False
     if len(windows) == 2 and not cross_words and not golden and len(re.findall(
             r"\b[es]?ma|средн|скользящ|днев[нк]", text)) < 2 and not re.search(r"\d+\s*(?:и|/)\s*\d+", text):
@@ -396,7 +397,8 @@ def extract_rules(raw, today):
         return {"unsupported": problem}
     kind, params = extract_strategy(rest)
     if kind == "ma_cross":
-        if re.search(r"\bцен[ауыеой]+\s*(?:выше|ниже|[<>])", rest):
+        if (semantic.compares_multiple_averages(rest) or semantic.PRICE_CROSS.search(rest)
+                or re.search(r"\bцен[ауыеой]+\s*(?:выше|ниже|[<>])", rest)):
             return {**draft, "needs_strategy": True}
         if len(re.findall(r"(?:выше|ниже|[<>])\s*(?:[es]?ma|средн)", rest)) >= 2 and not re.search(
                 r"(?:[es]?ma\s*\(?\d+\)?|средн\w*|\bбыстр\w*)\s*(?:выше|ниже|[<>])", rest):
@@ -647,8 +649,7 @@ def verify_rule(history, rule, assumed, today):
         last = hinted[-1]
         if not re.search(hints[rule["strategy"]], last):
             problems.append(f"в запросе нет признаков стратегии «{STRATEGIES[rule['strategy']].title}»")
-        if rule["strategy"] == "price_ma" and re.search(r"пересе|крест|быстр|медленн", last) and not re.search(
-                r"цен\w*\s+пересек|пересеч\w*\s+цен", last):
+        if rule["strategy"] == "price_ma" and re.search(r"пересе|крест|быстр|медленн", last) and not semantic.PRICE_CROSS.search(last):
             problems.append("в запросе пересечение двух средних, а в правиле одна средняя")
     ma = rule["params"].get("ma")
     if ma == "ema" and not re.search(EMA, text):
@@ -714,6 +715,9 @@ def _parse_model(history, rules, today, mode):
     for attempt in range(2):
         try:
             answer = extract_llm(history, today, feedback=meta.get("retry_problems"))
+        except llm.ModelRefusal:
+            message = "Провайдер модели отклонил запрос."
+            return {**_blocked([message]), **meta, "llm_error": message}
         except llm.LLMError:
             message = "Нет корректного ответа модели (нет сети, истёк срок ожидания или нарушен формат)."
             if attempt:

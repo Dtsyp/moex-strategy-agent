@@ -146,3 +146,40 @@ def test_reversed_price_variants(condition):
 def test_action_attaches_to_its_own_clause(condition):
     result = parser.parse(["Сбер, " + condition], "rules", TODAY)
     assert result["rule"]["strategy"] == "price_ma"
+
+
+@pytest.mark.parametrize("mode", ["rules", "llm", "hybrid"])
+@pytest.mark.parametrize("condition", [
+    "покупаю когда SMA 20 выше, чем цена", "покупаю когда SMA 20 выше чем цена",
+    "вход когда SMA 20 выше, чем рыночная цена",
+    "вход когда 50-дневная средняя пересекает 20-дневную снизу вверх",
+    "вход если SMA 50 пересекает снизу вверх SMA 20",
+    "покупаю когда SMA 20 пересекает цену снизу вверх",
+    "покупаю когда цена пересекает сверху вниз SMA 20",
+    "купи выше SMA 20 и SMA 50", "купи выше SMA 20 и 50",
+])
+def test_cross_guards_precede_window_sorting(mode, condition):
+    with patch.object(llm, "chat_json", return_value=BASE) as model:
+        result = parser.parse([f"Сбер, {condition}, за 2025"], mode, TODAY)
+    assert result["status"] in {"unsupported", "clarify"} and "rule" not in result
+    assert not model.called and result["mode"] == "rules"
+
+
+@pytest.mark.parametrize("mode", ["rules", "llm", "hybrid"])
+@pytest.mark.parametrize("condition, strategy", [
+    ("цена выше, чем SMA 20", "price_ma"),
+    ("SMA 20 ниже чем цена", "price_ma"),
+    ("цена пересекает SMA 20 снизу вверх", "price_ma"),
+    ("SMA 20 пересекает цену сверху вниз", "price_ma"),
+    ("SMA 20 выше SMA 50", "ma_cross"),
+    ("SMA 20 пересекает снизу вверх SMA 50", "ma_cross"),
+    ("20-дневная средняя пересекает 50-дневную снизу вверх", "ma_cross"),
+    ("50-дневная средняя пересекает 20-дневную сверху вниз", "ma_cross"),
+])
+def test_supported_comparisons_and_crosses(mode, condition, strategy):
+    params = {"fast": 20, "slow": 50} if strategy == "ma_cross" else {"window": 20}
+    answer = dict(BASE, strategy=strategy, params=params, start="2025-01-01", end="2025-12-31")
+    with patch.object(llm, "chat_json", return_value=answer) as model:
+        result = parser.parse([f"Сбер, покупаю когда {condition}, за 2025"], mode, TODAY)
+    assert result["rule"]["strategy"] == strategy and result["rule"]["params"] == {**params, "ma": "sma"}
+    assert result["mode"] == mode and model.call_count == int(mode != "rules")

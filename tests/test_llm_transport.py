@@ -72,3 +72,21 @@ def test_local_discovery_selects_only_unambiguous_qwen(monkeypatch):
     with pytest.raises(ValueError):
         lm_studio.choose_model(["qwen1"], "absent")
     assert lm_studio.choose_model(["alias"], "alias") == "alias"
+
+
+@pytest.mark.parametrize("mode", ["hybrid", "llm"])
+@pytest.mark.parametrize("choice", [
+    {"finish_reason": "stop", "message": {"refusal": "PRIVATE", "content": None}},
+    {"finish_reason": "content_filter", "message": {"content": None}},
+    {"finish_reason": "content_filter"},
+    {"message": {"refusal": "PRIVATE", "content": '{"focus":"lag"}'}},
+])
+def test_explicit_provider_refusal_never_falls_back_to_ready(choice, mode):
+    from moex_agent.parser import parse
+    raw = json.dumps({"choices": [choice]}).encode()
+    with patch.object(llm.request, "urlopen", return_value=io.BytesIO(raw)) as send:
+        result = parse(["Сбер, цена выше SMA 20 за 2025"], mode)
+    assert send.call_count == 1
+    assert result["status"] == "clarify" and result["missing"] == ["check"]
+    assert "rule" not in result and result.get("llm_error")
+    assert "PRIVATE" not in str(result)

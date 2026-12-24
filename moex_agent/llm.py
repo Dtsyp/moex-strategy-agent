@@ -19,6 +19,10 @@ class LLMError(RuntimeError):
     pass
 
 
+class ModelRefusal(LLMError):
+    """Явный отказ нельзя подменять резервным разбором."""
+
+
 class InvalidResponse(LLMError):
     """Получен ответ без пригодного структурированного результата."""
 
@@ -64,6 +68,8 @@ def _decode(response, schema):
             raise ValueError("oversize")
         envelope = json.loads(data)
         choice = envelope["choices"][0]
+        if choice.get("finish_reason") == "content_filter" or choice["message"].get("refusal"):
+            raise ModelRefusal("Модель отказалась обрабатывать запрос.")
         if choice.get("finish_reason") not in (None, "stop"):
             raise ValueError("incomplete")
         content = choice["message"]["content"]
@@ -108,8 +114,8 @@ def chat_json(system, user, schema, purpose, max_tokens=400, attempt=1):
             result = _decode(response, schema)
         entry.update(status="ok", response_model=result.response_model)
         return result
-    except InvalidResponse:
-        entry["error"] = "InvalidResponse"
+    except (InvalidResponse, ModelRefusal) as exc:
+        entry["error"] = type(exc).__name__
         raise
     except (HTTPException, OSError, ValueError, OverflowError, TypeError) as exc:
         entry["error"] = type(exc).__name__

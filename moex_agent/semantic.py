@@ -16,8 +16,8 @@ PRICE = (r"(?:(?:текущ|рыночн|последн|сегодняшн|фа�
          r"(?:цен[ауыеой]+\b|котировк\w*|закрыти\w*|акци\w*|close\b|price\b)")
 ACTION = re.compile(r"\b(?:(?P<sell>прода|вых|вый|закро|закрыва|сбрас|фиксир|в\s+деньг)"
                     r"|куп|покуп|бер[уе]|держ|вх|вой|заход|откро|открыва|лонг|в\s+позици|в\s+акци)")
-RELATION = re.compile(r"(?P<above>\bвыше|больше|>|\bнад\b|снизу\s+вверх|превыш\w*)"
-                      r"|\bниже|меньше|<|\bпод\b|сверху\s+вниз")
+RELATION = re.compile(r"(?P<above>\bвыше|больше|>|\bнад\b|(?:снизу\s+)?вверх|превыш\w*)"
+                      r"|\bниже|меньше|<|\bпод\b|(?:сверху\s+)?вниз")
 
 
 def _is_sell(before, after):
@@ -31,6 +31,34 @@ def _is_sell(before, after):
     return bool(actions and actions[-1]["sell"])
 
 
+CROSS = re.compile(r"\bпересе[кч]\w*")
+PRICE_CROSS = re.compile(PRICE + r"(?:\s+закрытия)?\s+пересе[кч]|пересе[кч]\w*\s+"
+                         r"(?:(?:снизу\s+вверх|сверху\s+вниз)\s+)?" + PRICE)
+
+
+def _operands(left, right, direction):
+    """У «А пересекает Б снизу вверх» оба операнда слева от направления."""
+    lhs, rhs = left.split(",")[-1], right.split(",")[0]
+    if direction.endswith(("вверх", "вниз")) and CROSS.search(lhs):
+        first, second = CROSS.split(lhs, maxsplit=1)
+        if re.search(MA, first) or re.search(PRICE, first):
+            return first, second if second.strip() else rhs
+    return lhs, rhs
+
+
+def compares_multiple_averages(text):
+    """«Выше SMA 20 и 50» не задаёт отношение двух средних друг к другу."""
+    for relation in RELATION.finditer(text):
+        if relation.group().endswith(("вверх", "вниз")):
+            continue
+        clause = re.split(r"[,.;!?]", text[relation.end():], maxsplit=1)[0]
+        operands = RELATION.split(clause, maxsplit=1)[0]
+        pair = re.split(r"\bи\b|/", operands, maxsplit=1)
+        if len(pair) == 2 and re.search(MA, operands) and all(re.search(r"\d", part) for part in pair):
+            return True
+    return False
+
+
 def direction_problem(text):
     """Привести сравнение к виду «цена выше средней» или «короткая выше длинной»."""
     if not re.search(MA, text):
@@ -40,7 +68,7 @@ def direction_problem(text):
         for i, relation in enumerate(relations):
             left = sentence[relations[i - 1].end() if i else 0:relation.start()]
             right = sentence[relation.end():relations[i + 1].start() if i + 1 < len(relations) else None]
-            lhs, rhs = left.split(",")[-1], right.split(",")[0]
+            lhs, rhs = _operands(left, right, relation.group())
             above = bool(relation["above"])
             if re.search(MA, lhs) and re.match(r"\s*" + PRICE, rhs):
                 above = not above
