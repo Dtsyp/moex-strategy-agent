@@ -1,5 +1,15 @@
 # MOEX Strategy Agent
 
+Describe a rule in Russian, inspect the parsed parameters and confirm the calculation. The app compares the rule with buying and holding the same stock over the same period, using the same cost assumptions. A separate verifier recomputes the results.
+
+The language model helps interpret the request. Python code runs the simulation. The app also supports rule-based parsing. The interface is in Russian. Use a sample request without personal data.
+
+[HTTP API](./moex_agent/api.py) · [Simulation workflow](./moex_agent/workflow.py) · [Independent checks](./moex_agent/verify.py)
+
+[Web app](https://moex-strategy-api.onrender.com/app/) · [API documentation](https://moex-strategy-api.onrender.com/docs)
+
+## Документация на русском языке
+
 Сервис для бэктеста торговых правил на дневных свечах Московской биржи. Для каждой стратегии рассчитывается результат покупки и удержания той же акции за тот же период и с теми же издержками.
 
 [Открыть бэктест](https://moex-strategy-api.onrender.com/app/) · [Зеркало на GitHub Pages](https://dtsyp.github.io/moex-strategy-agent/) · [Документация API](https://moex-strategy-api.onrender.com/docs)
